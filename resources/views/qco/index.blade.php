@@ -575,7 +575,8 @@
         <div class="modal-dialog" role="document" style="max-width: 90%">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="modalCustomWidthLabel">Form Preparation List</h5>
+                    <h5 class="modal-title" id="modalCustomWidthLabel">Form Preparation List => <a id="cell_info"></a>
+                    </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -586,7 +587,7 @@
                             <div class="card bg-light border-0 p-3">
                                 <div class="row align-items-center">
                                     <!-- Bagian Kiri: Model Name, Stage, Status (Lebar 9 Kolom) -->
-                                    <div class="col-lg-9">
+                                    <div class="col-lg-8">
                                         <div class="row align-items-center">
                                             <div class="col-3 border-right">
                                                 <span class="small text-muted d-block">MODEL NAME</span>
@@ -622,24 +623,15 @@
 
 
                                     <!-- Bagian Kanan / Kotak Merah: Actual Change Over (Lebar 3 Kolom) -->
-                                    @if ($isProduction)
-                                        <div class="col-lg-3 mt-3 mt-lg-0 border-left">
-                                            <label for="act_co_date" class="small text-muted d-block mb-1">ACTUAL CHANGE
-                                                OVER</label>
-                                            <div class="input-group input-group-sm" id="act_change_over">
+                                    <div class="col-lg-2 mt-3 mt-lg-0 border-left">
+                                        <label for="act_co_date" class="small text-muted d-block mb-1">ACTUAL CHANGE
+                                            OVER</label>
+                                        <div class="input-group input-group-sm" id="act_change_over">
 
-                                                <input type="date" id="act_co_date" class="form-control" />
-                                                <div class="input-group-append">
-                                                    <button id="btn_save_act_co" class="btn btn-primary btn-sm"
-                                                        type="button">
-                                                        Save
-                                                    </button>
-                                                </div>
-                                            </div>
                                         </div>
-                                    @endif
+                                    </div>
                                     @if ($isPlanner)
-                                        <div class="col-lg-3 mt-3 mt-lg-0 border-left" id="update_or_cancel">
+                                        <div class="col-lg-2 mt-3 mt-lg-0 border-left" id="update_or_cancel">
                                             <label for="act_co_date" class="small text-muted d-block mb-1">Update
                                                 QCO</label>
                                             <div class="row">
@@ -900,6 +892,29 @@
                     </button>
                 </div>
 
+            </div>
+        </div>
+    </div>
+    <!-- Modal Update / Reset Actual Change Over -->
+    <div class="modal fade" id="modalUpdateActCO" tabindex="-1" aria-labelledby="modalUpdateActCOLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalUpdateActCOLabel">Update Actual Change Over</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="update_act_co_qco_id">
+                    <div class="mb-2">
+                        <label for="update_act_co_input" class="form-label">Actual Change Over Date</label>
+                        <input type="date" id="update_act_co_input" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" id="btn_submit_update_act_co" class="btn btn-primary btn-sm">Save</button>
+                </div>
             </div>
         </div>
     </div>

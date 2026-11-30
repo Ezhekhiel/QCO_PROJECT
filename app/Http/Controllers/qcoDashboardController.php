@@ -98,6 +98,7 @@ class qcoDashboardController extends Controller
         // 1. Ambil data QCO sekaligus relasinya
         $qcoRecord = qco::with([
             'qco_status',
+            'cell_info',
             'preparations.preparation_list.department',
             'preparations.preparation_file'
         ])->where('id', $id_qco)->first();
@@ -175,6 +176,7 @@ class qcoDashboardController extends Controller
             'completion'             => $qcoRecord->completion,
             'status'                 => $qcoRecord->status,
             'actual_change_over'     => $qcoRecord->qco_status->actual_change_over,
+            'cell_info'              => $qcoRecord->cell_info,
             'preparations_checklist' => $preparationsChecklistFormatted
         ];
         return response()->json([

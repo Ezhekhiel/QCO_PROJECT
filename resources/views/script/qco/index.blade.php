@@ -11,7 +11,7 @@
         planMasterData: @json($planMaster),
         qcoListData: @json($qcoList)
     };
-
+    window.hasActualChangeOver = false;
     let isTableLoaded = false;
     let rowFilesMap = {};
     const isProduction = @json($isProduction);
@@ -72,7 +72,7 @@
             });
         });
         $('#modalQCO').on('hidden.bs.modal', function() {
-            location.reload();
+            // location.reload();
         });
         $('#master-tab').on('shown.bs.tab', function(e) {
             // Jika tabel belum pernah dirender, baru render sekarang
@@ -81,100 +81,43 @@
                 isTableLoaded = true;
             }
         });
-        // Gunakan $(document).on agar bisa mendeteksi elemen yang dibuat secara dinamis
+        // A. Input awal langsung di #act_change_over
         $(document).on('click', '#btn_save_act_co', function(e) {
             e.preventDefault();
 
-            var id_qco = $('#id_qco').val();
-            var act_co_date_raw = $('#act_co_date').val();
+            submitActualChangeOver({
+                idQco: $('#id_qco').val() || window.currentQcoId,
+                actCo: $('#act_co_date').val(),
+                $btn: $(this)
+            });
+        });
+        // B. Klik badge Actual CO untuk reset/update ulang (khusus Production)
+        $(document).on('click', '.act-co-badge-editable', function() {
+            if (!isProduction) return;
 
-            // Validasi 1: Cek jika input kosong
-            if (!act_co_date_raw) {
-                Swal.fire({
-                    title: 'Peringatan!',
-                    text: 'Silakan pilih tanggal dan waktu Actual Change Over terlebih dahulu.',
-                    icon: 'warning',
-                    confirmButtonText: 'OK'
-                });
-                return false;
-            }
+            const currentDate = $(this).data('actual-co') || '';
+            const activeQcoId = $('#id_qco').val() || window.currentQcoId;
 
-            // Ambil hanya bagian tanggalnya saja (YYYY-MM-DD) jika input mengandung jam/waktu
-            var act_co_date = act_co_date_raw.split('T')[0].split(' ')[0];
+            $('#update_act_co_qco_id').val(activeQcoId);
+            $('#update_act_co_input').val(currentDate);
 
-            // Ambil tanggal hari ini (YYYY-MM-DD)
-            var today = new Date().toISOString().split('T')[0];
+            bootstrap.Modal.getOrCreateInstance(
+                document.getElementById('modalUpdateActCO')
+            ).show();
+        });
 
-            // Validasi 2: Actual CO tidak boleh hari ini atau masa depan (harus sudah lewat)
-            // Artinya jika tanggal input >= hari ini, maka diblokir
-            if (act_co_date > today) {
-                Swal.fire({
-                    title: 'Peringatan!',
-                    text: 'Belum bisa input ya, pastikan input actual change over hari ini atau sudah terlewat.',
-                    icon: 'warning',
-                    confirmButtonText: 'OK'
-                });
-                return false; // Menghentikan eksekusi, AJAX tidak akan jalan
-            }
+        // C. Submit dari modal update/reset ulang
+        $(document).on('click', '#btn_submit_update_act_co', function(e) {
+            e.preventDefault();
 
-            // Validasi 3: Cek status QCO
-            // var info_status = $('#info_status').html().trim();
-            // if (info_status == "NOT YET") {
-            //     Swal.fire({
-            //         title: 'Gagal!',
-            //         text: 'QCO Belum lengkap!',
-            //         icon: 'error',
-            //         confirmButtonText: 'OK'
-            //     });
-            //     return false;
-            // }
-
-            // Lanjutkan proses AJAX jika lolos semua validasi
-            $.ajax({
-                url: '/QCO/update-actual-co',
-                type: 'POST',
-                dataType: 'json',
-                data: {
-                    act_co: act_co_date_raw,
-                    id_qco: id_qco,
-                    _token: $('meta[name="csrf-token"]').attr('content')
-                },
-                beforeSend: function() {
-                    $('#btn_save_act_co').prop('disabled', true).text('Saving...');
-                },
-                success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            title: 'Berhasil!',
-                            text: response.message ||
-                                'Data Actual Change Over berhasil disimpan.',
-                            icon: 'success',
-                            timer: 1500,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            title: 'Gagal!',
-                            text: response.message ||
-                                'Terjadi kesalahan saat menyimpan data.',
-                            icon: 'error',
-                            confirmButtonText: 'OK'
-                        });
-                    }
-                },
-                error: function(xhr, status, error) {
-                    console.error(xhr.responseText);
-                    Swal.fire({
-                        title: 'Error!',
-                        text: 'Terjadi kesalahan pada server. Silakan coba lagi.',
-                        icon: 'error',
-                        confirmButtonText: 'OK'
-                    });
-                },
-                complete: function() {
-                    $('#btn_save_act_co').prop('disabled', false).text('Save');
+            submitActualChangeOver({
+                idQco: $('#update_act_co_qco_id').val(),
+                actCo: $('#update_act_co_input').val(),
+                $btn: $(this),
+                onSuccess: function() {
+                    bootstrap.Modal.getOrCreateInstance(
+                        document.getElementById('modalUpdateActCO')
+                    ).hide();
                 }
             });
         });
@@ -196,6 +139,8 @@
             if (!isProduction) return;
 
             let button = $(this);
+
+            toggleModalQCO('modalQCO', 'hide');
 
             $('#validation_preparation_id').val(button.data('id'));
 
@@ -233,6 +178,7 @@
             );
             let remarks = $('#modal_validation_remarks').val().trim();
 
+
             if (!isProduction) {
                 Swal.fire('Error!', 'Hanya department PRODUCTION yang bisa update status.', 'error');
                 return;
@@ -262,17 +208,28 @@
                 },
                 success: function(response) {
                     if (response.success) {
-                        bootstrap.Modal.getOrCreateInstance(
-                            document.getElementById('modalUpdateValidation')
-                        ).hide();
+                        const activeQcoId = response.id_qco || window.currentQcoId || $(
+                            '#id_qco').val();
+                        const validationModalEl = document.getElementById(
+                            'modalUpdateValidation');
+                        const validationModal = bootstrap.Modal.getOrCreateInstance(
+                            validationModalEl);
+
+                        validationModal.hide();
 
                         Swal.fire({
                             title: 'Berhasil!',
                             text: response.message,
                             icon: 'success',
-                            timer: 1500,
+                            timer: 1200,
                             showConfirmButton: false
-                        }).then(() => location.reload());
+                        }).then(() => {
+                            if (activeQcoId) {
+                                window.openModalQCO(activeQcoId, {
+                                    isRefresh: true
+                                });
+                            }
+                        });
                     }
                 },
                 error: function(xhr) {
@@ -422,16 +379,37 @@
     }
 
     // Object penampung file per baris (Key = index baris, Value = array file)
+    window.currentQcoId = null;
+    window._qcoRenderQueue_ = window._qcoRenderQueue_ || Promise.resolve();
+    window.openModalQCO = function(id, options = {}) {
+        const {
+            isRefresh = false
+        } = options;
 
-    window.openModalQCO = function(id) {
-        getDataAjaxModal(id);
-
+        window.currentQcoId = id;
         $('#id_qco').val(id);
+
+        // Opsional: tampilkan indikator loading ringan saat refresh
+        if (isRefresh) {
+            $('#loading-state').show().html('<p class="text-muted">Memperbarui data...</p>');
+        }
         toggleModalQCO('modalQCO', 'show');
-    }
+
+        return getDataAjaxModal(id);
+    };
 
 
     function updateQCO() {
+        if (window.hasActualChangeOver) {
+            Swal.fire({
+                title: 'Tidak Bisa Update QCO!',
+                text: 'Actual Change Over Sudah Jalan!',
+                icon: 'warning',
+                confirmButtonText: 'OK'
+            });
+            return;
+        }
+
         var id_qco = $('#id_qco').val();
         $('#id_qco_update').val(id_qco);
         toggleModalQCO('modalUbahQCO', 'show');
@@ -503,6 +481,15 @@
     }
 
     function cancelQCO() {
+        if (window.hasActualChangeOver) {
+            Swal.fire({
+                title: 'Tidak Bisa Cancle QCO!',
+                text: 'Actual Change Over Sudah Jalan!',
+                icon: 'warning',
+                confirmButtonText: 'OK'
+            });
+            return;
+        }
         var id_qco = $('#id_qco').val();
 
         // Validasi sederhana jika id_qco kosong
@@ -569,26 +556,26 @@
     }
 
     function getDataAjaxModal(id_qco) {
-
-        $.ajax({
+        return $.ajax({
             url: "{{ url('/QCO/dataModal') }}",
             type: "POST",
             data: {
                 id_qco: id_qco,
-                _token: "{{ csrf_token() }}" // Wajib untuk POST di Laravel
+                _token: "{{ csrf_token() }}"
             },
             dataType: "json",
             headers: {
                 'X-Requested-With': 'XMLHttpRequest'
             },
             success: function(response) {
-                renderModal(response)
+                $('#loading-state').hide().empty();
+                renderModal(response);
             },
             error: function(xhr, status, error) {
                 console.error("AJAX Error:", error);
-                $('#loading-state').html(`
-                    <p class="text-danger">Gagal memuat data dari server.</p>
-                `);
+                $('#loading-state').show().html(`
+                <p class="text-danger">Gagal memuat data dari server.</p>
+            `);
             }
         });
     }
@@ -601,7 +588,7 @@
                 let dataQCO = response.dataQCO || {};
                 let prepList = response.preparation_list || [];
                 let checklistData = dataQCO.preparations_checklist || {};
-
+                window.hasActualChangeOver = Boolean(dataQCO && dataQCO.actual_change_over);
                 // A. Render Header
                 renderHeaderInfo(dataQCO);
 
@@ -638,7 +625,9 @@
 
     function renderHeaderInfo(dataQCO) {
         $('#info_model').text(dataQCO.model || '-');
+
         $('#info_stage').text(dataQCO.stage || '-');
+        $("#cell_info").text(dataQCO.cell_info.area);
         $('#change_over_date').text(dataQCO.change_over_date || '-');
 
         let status = dataQCO.status || 'UNKNOWN';
@@ -648,21 +637,17 @@
             $("#update_or_cancel").html("");
         }
 
-        let view_act_co = '';
-        if (dataQCO.actual_change_over != null) {
-            const actualDate = new Date(dataQCO.actual_change_over);
-            const planDate = new Date(dataQCO.change_over_date);
-            let color = (actualDate > planDate) ? 'bg-danger' : 'bg-success';
+        let view_act_co = `<span class="badge px-2 py-1 text-black">-</span>`;
 
-            view_act_co = `<span class="badge px-2 py-1 ${color} text-white">${dataQCO.actual_change_over}</span>`;
-        } else {
-            view_act_co = `
-            <input type="date" id="act_co_date" class="form-control" />
-            <div class="input-group-append">
-                <button id="btn_save_act_co" class="btn btn-primary btn-sm" type="button">Save</button>
-            </div>
-        `;
+        if (dataQCO.actual_change_over != null) {
+            view_act_co = renderActualCoBadge(
+                dataQCO.actual_change_over,
+                dataQCO.change_over_date
+            );
+        } else if (isProduction) {
+            view_act_co = renderActualCoInput();
         }
+
         $('#act_change_over').html(view_act_co);
 
         statusBadge.removeClass('bg-secondary bg-warning bg-success bg-danger text-white text-dark');
@@ -673,6 +658,130 @@
         } else {
             statusBadge.addClass('bg-secondary text-white');
         }
+    }
+
+    function validateActualCoDate(actCoRaw) {
+        if (!actCoRaw) {
+            Swal.fire({
+                title: 'Peringatan!',
+                text: 'Silakan pilih tanggal Actual Change Over terlebih dahulu.',
+                icon: 'warning',
+                confirmButtonText: 'OK'
+            });
+            return false;
+        }
+
+        const inputDateOnly = actCoRaw.split('T')[0].split(' ')[0];
+        const today = new Date().toISOString().split('T')[0];
+
+        if (inputDateOnly > today) {
+            Swal.fire({
+                title: 'Peringatan!',
+                text: 'Belum bisa input ya, pastikan input actual change over hari ini atau sudah terlewat.',
+                icon: 'warning',
+                confirmButtonText: 'OK'
+            });
+            return false;
+        }
+
+        return true;
+    }
+
+    function submitActualChangeOver({
+        idQco,
+        actCo,
+        $btn,
+        onSuccess
+    }) {
+        if (!validateActualCoDate(actCo)) return;
+
+        const originalHtml = $btn ? $btn.html() : '';
+
+        $.ajax({
+            url: '/QCO/update-actual-co',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+                id_qco: idQco,
+                act_co: actCo,
+                _token: $('meta[name="csrf-token"]').attr('content')
+            },
+            beforeSend: function() {
+                if ($btn) $btn.prop('disabled', true).text('Saving...');
+            },
+            success: function(response) {
+                if (!response.success) {
+                    Swal.fire({
+                        title: 'Gagal!',
+                        text: response.message || 'Terjadi kesalahan saat menyimpan data.',
+                        icon: 'error',
+                        confirmButtonText: 'OK'
+                    });
+                    return;
+                }
+
+                if (typeof onSuccess === 'function') {
+                    onSuccess(response);
+                }
+
+                const activeQcoId = response.id_qco || idQco || window.currentQcoId;
+
+                Swal.fire({
+                    title: 'Berhasil!',
+                    text: response.message || 'Data Actual Change Over berhasil disimpan.',
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    if (activeQcoId) {
+                        window.openModalQCO(activeQcoId, {
+                            isRefresh: true
+                        });
+                    }
+                });
+            },
+            error: function(xhr) {
+                console.error(xhr.responseText);
+                let message = 'Terjadi kesalahan pada server. Silakan coba lagi.';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    message = xhr.responseJSON.message;
+                }
+                Swal.fire({
+                    title: 'Error!',
+                    text: message,
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                });
+            },
+            complete: function() {
+                if ($btn) $btn.prop('disabled', false).html(originalHtml || 'Save');
+            }
+        });
+    }
+
+    function renderActualCoBadge(actualDateStr, planDateStr) {
+        const isLate = new Date(actualDateStr) > new Date(planDateStr);
+        const badgeClass = isLate ? 'bg-danger text-white' : 'bg-success text-white';
+        const editableClass = isProduction ? 'act-co-badge-editable' : '';
+        const cursorStyle = isProduction ? 'cursor: pointer;' : '';
+
+        return `
+                <span class="badge px-2 py-1 ${badgeClass} ${editableClass}"
+                    data-actual-co="${actualDateStr}"
+                    style="${cursorStyle}"
+                    title="${isProduction ? 'Klik untuk ubah/reset Actual CO' : ''}">
+                    ${actualDateStr}
+                </span>
+            `;
+    }
+
+    function renderActualCoInput() {
+        return `
+        <input type="date" id="act_co_date" class="form-control" />
+        <div class="input-group-append">
+            <button id="btn_save_act_co" class="btn btn-primary btn-sm" type="button">Save</button>
+        </div>
+    `;
     }
 
     function renderChecklistTables(checklistData) {
