@@ -8,10 +8,8 @@
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",
-        "@tailwindcss/vite": "^4.0.0",
         "alpinejs": "^3.4.2",
         "autoprefixer": "^10.4.2",
-        "axios": "^1.11.0",
         "concurrently": "^9.2.5",
         "laravel-vite-plugin": "^2.0.0",
         "postcss": "^8.4.31",
@@ -24,16 +22,8 @@
         "apexcharts": "^3.37.1",
         "bootstrap": "^5.3.9",
         "bootstrap-icons": "^1.13.2",
-        "daterangepicker": "^3.1.0",
-        "image-map-resizer": "^1.0.10",
         "jquery": "^4.0.0",
-        "jsvectormap": "^1.5.3",
-        "moment": "^2.30.1",
         "overlayscrollbars": "^2.11.0",
-        "puppeteer": "^25.1.0",
-        "select2": "^4.1.0-rc.0",
-        "sortablejs": "^1.15.0",
-        "sweetalert2": "^11.26.25",
-        "xlsx": "^0.18.5"
+        "sweetalert2": "^11.26.25"
     }
 }

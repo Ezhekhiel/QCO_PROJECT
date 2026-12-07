@@ -10,5 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('qco:send-morning-reminder')->dailyAt('07:00');
 Schedule::command('qco:send-overdue-reminder')->dailyAt('07:10');
-// Schedule::command('whatsapp:delete-daily-logs')->dailyAt('18:00');
 Schedule::command('holiday:sync')->monthly();

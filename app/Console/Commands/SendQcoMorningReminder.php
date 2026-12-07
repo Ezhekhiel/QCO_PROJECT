@@ -136,7 +136,7 @@ class SendQcoMorningReminder extends Command
         $finalMessage = implode("\n", $reminderMessages);
 
         try {
-            $this->whatsappService->sendGroupMessage($finalMessage);
+            $this->whatsappService->sendEventMessage('qco_morning_reminder', $finalMessage);
             $this->info("Peringatan QCO berhasil dikirim ke WhatsApp!");
             Log::info("QCO Reminder: Berhasil dikirim ke group WhatsApp.");
         } catch (\Exception $e) {

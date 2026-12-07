@@ -12,6 +12,7 @@
         if (status == true) {
 
             [sidebar, header, breadcrumb].forEach(el => {
+                if (!el) return;
                 el.classList.add("smooth-hide");
                 el.classList.remove("smooth-show");
 
@@ -31,6 +32,7 @@
         } else {
 
             [sidebar, header, breadcrumb].forEach(el => {
+                if (!el) return;
                 el.style.display = "block";
 
                 setTimeout(() => {

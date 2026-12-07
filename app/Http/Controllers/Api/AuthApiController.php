@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class AuthApiController extends Controller
+{
+    /**
+     * Login Flutter menggunakan NIK dan password, mengembalikan Sanctum Bearer Token.
+     */
+    public function login(Request $request): JsonResponse
+    {
+        $credentials = $request->validate([
+            'nik' => ['required', 'string'],
+            'password' => ['required', 'string'],
+            'device_name' => ['nullable', 'string', 'max:100'],
+        ], [
+            'nik.required' => 'NIK wajib diisi.',
+            'password.required' => 'Password wajib diisi.',
+        ]);
+
+        $user = User::with(['department', 'role'])
+            ->where('nik', $credentials['nik'])
+            ->first();
+
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'NIK atau password tidak sesuai.',
+            ], 401);
+        }
+
+        $tokenName = $credentials['device_name'] ?? 'flutter-app';
+        $token = $user->createToken($tokenName)->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Login berhasil.',
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'user' => $this->formatUser($user),
+        ]);
+    }
+
+    /**
+     * Ambil profil & hak akses user yang sedang login.
+     */
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user()->load(['department', 'role']);
+
+        return response()->json([
+            'success' => true,
+            'user' => $this->formatUser($user),
+        ]);
+    }
+
+    /**
+     * Logout & hapus token aktif saat ini.
+     */
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()?->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logout berhasil.',
+        ]);
+    }
+
+    /**
+     * Format data user & flag permission untuk kebutuhan UI Flutter.
+     *
+     * @return array<string, mixed>
+     */
+    private function formatUser(User $user): array
+    {
+        $deptName = $user->department?->nama;
+
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'nik' => $user->nik,
+            'email' => $user->email,
+            'department_id' => $user->department_id,
+            'department_name' => $deptName,
+            'role_id' => $user->role_id,
+            'role_name' => $user->role?->name,
+            'permissions' => [
+                'is_planner' => $deptName === 'PLANNER',
+                'is_production' => $deptName === 'PRODUCTION',
+                'is_lean' => $deptName === 'LEAN',
+                'is_development' => $deptName === 'DEVELOPMENT',
+                'is_pe' => $deptName === 'PE',
+            ],
+        ];
+    }
+}

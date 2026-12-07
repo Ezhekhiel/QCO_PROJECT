@@ -61,20 +61,26 @@ class QcoService {
                         ]);
                     }
                 }
-            }else{
+            } else {
                 if ($noPreparation == true) {
-                    //update completion dan completion_date
-                    qco::where('id',$qco->id)->update(['completion'=>100,'completion_date'=>date('Y-m-d H:i:s')]);
-                    $kecuali_departement = $data['stage'] == "Mass Production"?"DEVELOPMENT":"PE";
-                    $list = qco___preparation_list::with('department')
-                            ->whereDoesntHave('department', function ($query) use ($kecuali_departement) {
-                                $query->where('nama', $kecuali_departement);
-                            })
-                            ->get();
-                    foreach ($list as $key => $a) {
-                        $preparation = qco___preparation::create(['id_qco'=>$qco->id,'id_list'=>$a->id]);
-                    }
+                    $now = now();
+                    $qco->update(['completion' => 100, 'completion_date' => $now->format('Y-m-d H:i:s')]);
+                    $kecuali_departement = $data['stage'] == "Mass Production" ? "DEVELOPMENT" : "PE";
+                    $listIds = qco___preparation_list::whereDoesntHave('department', function ($query) use ($kecuali_departement) {
+                        $query->where('nama', $kecuali_departement);
+                    })->pluck('id');
 
+                    if ($listIds->isNotEmpty()) {
+                        $nik = \Illuminate\Support\Facades\Auth::user()?->nik;
+                        $rows = $listIds->map(fn ($listId) => [
+                            'id_qco'      => $qco->id,
+                            'id_list'     => $listId,
+                            'user_update' => $nik,
+                            'created_at'  => $now,
+                            'updated_at'  => $now,
+                        ])->all();
+                        qco___preparation::insert($rows);
+                    }
                 }
             }
         });
@@ -128,8 +134,10 @@ class QcoService {
             "{$prepNote} Terima kasih! 🙏" .
             $text_update;
 
+        $eventKey = $status_plan === 'rescheduled' ? 'qco_rescheduled' : 'qco_created';
+
         try {
-            $this->whatsappService->sendGroupMessage($message);
+            $this->whatsappService->sendEventMessage($eventKey, $message);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -149,7 +157,7 @@ class QcoService {
                 "Mohon di perhatikan! 🙏";
 
         // Kirim pesan menggunakan service WhatsApp yang ada
-        $this->whatsappService->sendGroupMessage($message);
+        $this->whatsappService->sendEventMessage('qco_cancelled', $message);
 
         // Kembalikan data jika diperlukan, atau return true
         return true;

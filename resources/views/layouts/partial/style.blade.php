@@ -24,11 +24,6 @@
         opacity: 1 !important;
     }
 
-    grid: {
-        borderColor: '#ddd',
-            strokeDashArray: 3
-    }
-
     @layer base {
 
         table th,

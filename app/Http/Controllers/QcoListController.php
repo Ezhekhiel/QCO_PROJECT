@@ -97,7 +97,7 @@ class QcoListController extends Controller
     {
         $request->validate([
             'list'          => 'required|string|max:255',
-            'department_id' => 'required|exists:departmentS,id',
+            'department_id' => 'required|exists:departments,id',
         ], [
             'list.required'          => 'Pilihan hak akses (list) wajib diisi.',
             'department_id.required' => 'Pilihan departemen wajib diisi.',

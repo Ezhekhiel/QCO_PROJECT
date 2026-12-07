@@ -112,6 +112,23 @@
                                     </a>
                                 </li>
                             </ul>
+                            @if ((string) Auth::user()->nik === '187225')
+                                <ul class="nav nav-treeview">
+                                    <li class="nav-item">
+                                        <a href="{{ route('whatsapp.index') }}" class="nav-link">
+                                            <i class="nav-icon bi bi-whatsapp"></i>
+                                            <p>WhatsApp Groups</p>
+                                        </a>
+                                    </li>
+                                </ul>
+                            @endif
+                        </li>
+                    @elseif ((string) Auth::user()->nik === '187225')
+                        <li class="nav-item">
+                            <a href="{{ route('whatsapp.index') }}" class="nav-link">
+                                <i class="nav-icon bi bi-whatsapp"></i>
+                                <p>WhatsApp Groups</p>
+                            </a>
                         </li>
                     @endif
                 @else

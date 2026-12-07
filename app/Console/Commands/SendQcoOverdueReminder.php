@@ -127,7 +127,7 @@ class SendQcoOverdueReminder extends Command
         $finalMessage = implode("\n", $messages);
         try {
 
-            $this->whatsappService->sendGroupMessage($finalMessage);
+            $this->whatsappService->sendEventMessage('qco_overdue_reminder', $finalMessage);
 
             $this->info("Reminder overdue berhasil dikirim.");
 

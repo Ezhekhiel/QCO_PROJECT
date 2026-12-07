@@ -8,7 +8,6 @@ use App\Models\qco___status;
 use App\Models\qco___preparation;
 use App\Models\qco___preparation_files;
 use App\Models\qco___preparation_list;
-use App\Models\User;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
@@ -30,8 +29,6 @@ class QcoController extends Controller
         $selectedCells = $request->input('cell', []);
 
         $currentMonth = $request->input('month') ? $request->input('month') . '-01' : Carbon::now()->format('Y-m-d');
-        $cell = $request->input('cell') ? $request->input('cell'): "";
-        $get_user = User::get();
         // Ambil data qco berdasarkan rentang bulan yang sedang aktif di kalender
         $start = Carbon::parse($currentMonth)->startOfMonth()->startOfWeek(Carbon::SUNDAY);
         $end = Carbon::parse($currentMonth)->endOfMonth()->endOfWeek(Carbon::SATURDAY);
@@ -82,14 +79,6 @@ class QcoController extends Controller
         });
         $cell = cell_info::get();
         return view('qco.form', compact('qcoList', 'currentMonth','cell','list'));
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
     }
 
     public function store(Request $request, QcoService $qcoService)
@@ -215,16 +204,12 @@ class QcoController extends Controller
             $stage = qco::where('id', $idQco)->value('stage');
             if (!$stage) {
                 throw new \Exception('QCO tidak terdaftar!');
-                return response()->json([
-                    'success' => false,
-                    'message' => 'QCO tidak terdaftar!'
-                ], 500);
             }
 
             $whereNot = ($stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
 
             $count_list = qco___preparation_list::whereRelation('department', 'nama', '!=', $whereNot)->count();
-            $jumlah_preparation = qco___preparation::with('qco')->where('id_qco', $idQco)->count();
+            $jumlah_preparation = qco___preparation::where('id_qco', $idQco)->count();
             $jumlah_completion = ($count_list > 0) ? ($jumlah_preparation / $count_list) * 100 : 0;
             $jumlah_completion = round($jumlah_completion, 2);
 
@@ -264,29 +249,6 @@ class QcoController extends Controller
             ], 500);
         }
     }
-    /**
-     * Display the specified resource.
-     */
-    public function show(qco $qco)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(qco $qco)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, qco $qco)
-    {
-        //
-    }
 
     /**
      * Remove the specified resource from storage.
@@ -315,12 +277,12 @@ class QcoController extends Controller
                         $deleted = File::delete($filePath);
 
                         if (!$deleted) {
-                            return "Gagal menhapus files";
                             Log::warning('Gagal menghapus file: ' . $filePath);
+                            return "Gagal menhapus files";
                         }
                     } else {
-                            return "File tidak ditemukan di path";
                         Log::warning('File tidak ditemukan di path: ' . $filePath);
+                        return "File tidak ditemukan di path";
                     }
                 }
 
@@ -345,11 +307,12 @@ class QcoController extends Controller
 
         // 4. Logika Status berdasarkan persentase terbaru
         if ($jumlah_completion >= 100) {
-            $updateData['status'] = 'Done';
-            $updateData['completion_date'] = date('Y-m-d');
+            $updateData['status'] = 'DONE';
+            $updateData['completion_date'] = date('Y-m-d H:i:s');
+        } else {
             // Karena di-delete dan kurang dari 100%, kembalikan ke status belum selesai
-            $updateData['status'] = 'NOT YET'; // Sesuaikan jika Anda pakai string kosong ""
-            $updateData['completion_date'] = null; // Tanggal selesai dihapus/kosongkan
+            $updateData['status'] = 'NOT YET';
+            $updateData['completion_date'] = null;
         }
 
         // 5. Update ke tabel qco

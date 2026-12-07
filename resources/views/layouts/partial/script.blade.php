@@ -27,24 +27,6 @@
                 },
             });
         }
-
-        // SortableJS lokal
-        const sortableElement = document.querySelector('.connectedSortable');
-
-        if (sortableElement && window.Sortable) {
-            new window.Sortable(sortableElement, {
-                group: 'shared',
-                handle: '.card-header',
-            });
-
-            const cardHeaders = document.querySelectorAll(
-                '.connectedSortable .card-header'
-            );
-
-            cardHeaders.forEach((cardHeader) => {
-                cardHeader.style.cursor = 'move';
-            });
-        }
     });
 
     // Pengaturan tema

@@ -4,113 +4,168 @@ namespace App\Services;
 
 use App\Models\WhatsappGroup;
 use App\Models\WhatsappLog;
+use App\Models\WhatsappRoute;
+use App\Models\WhatsappSetting;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class WhatsappService
 {
     /**
-     * Kirim pesan teks ke WhatsApp Group
-     * (TIDAK ADA PERUBAHAN)
-     *
-     * @param string $message
-     * @param string|null $groupCode (Opsional, jika ingin mengirim ke grup spesifik)
-     * @return bool
+     * Kirim pesan berdasarkan event_key pada tabel whatsapp_routes,
+     * menghormati mode Running vs Testing (Sandbox) di whatsapp_settings.
      */
-    public function sendGroupMessage(string $message, ?string $groupCode = null): bool
+    public function sendEventMessage(string $eventKey, string $message): bool
     {
-        // Ambil target grup WhatsApp dari database
-        $targetGroup = null;
+        $setting = WhatsappSetting::with('testGroup')->first();
+        $mode = $setting?->mode === 'testing' ? 'testing' : 'running';
 
-        if ($groupCode) {
-            $targetGroup = WhatsappGroup::where('code_group', $groupCode)->first();
-        }
+        $route = WhatsappRoute::with('groups')->where('event_key', $eventKey)->first();
 
-        // Jika groupCode tidak ditemukan atau tidak dikirim, ambil default (misal: QCO Group atau first record)
-        if (!$targetGroup) {
-            $targetGroup = WhatsappGroup::where('code_group', '120363431380455863@g.us')->first() ?? WhatsappGroup::first();
-        }
-
-        if (!$targetGroup) {
-            Log::error("Gagal mengirim WA: Belum ada data Grup WhatsApp yang tersimpan di database.");
+        if ($route && !$route->is_active) {
+            Log::info("WhatsApp event [{$eventKey}] nonaktif, pengiriman dilewati.");
             return false;
         }
 
-        $waTargetGroup = $targetGroup->code_group;
-        $gatewayUrl = env('WA_GATEWAY_URL', 'http://localhost:50521');
-
-        try {
-            $response = Http::withHeaders([
-                'x-api-key' => env('WA_GATEWAY_KEY', 'my-secret-key')
-            ])->post($gatewayUrl . '/send-text', [
-                'target' => $waTargetGroup,
-                'message' => $message
-            ]);
-
-            if ($response->successful()) {
-                // WhatsappLog::create([
-                //     'target_group' => $waTargetGroup,
-                //     'message' => $message,
-                //     'message_id' => $response->json('message_id') ?? null,
-                //     'status' => 'sent'
-                // ]);
-                return true;
-            } else {
-                Log::error("Gagal mengirim WA Gateway: " . $response->body());
+        if ($mode === 'testing') {
+            $testGroup = $setting?->testGroup;
+            if (!$testGroup) {
+                Log::error("Mode Testing aktif, tetapi Group Testing belum dipilih (event: {$eventKey}).");
                 return false;
             }
-        } catch (\Exception $e) {
-            Log::error("Error Koneksi ke WA Gateway: " . $e->getMessage());
+
+            $testMessage = "🧪 *[MODE TESTING - {$eventKey}]*\n\n" . $message;
+            return $this->deliverToGroup($testGroup, $testMessage, $eventKey, 'testing');
+        }
+
+        $targets = ($route && $route->groups->isNotEmpty())
+            ? $route->groups
+            : collect([$this->getDefaultGroup()])->filter();
+
+        if ($targets->isEmpty()) {
+            Log::error("Gagal mengirim WA ({$eventKey}): Belum ada Grup WhatsApp terdaftar.");
             return false;
         }
+
+        $allSuccess = true;
+        foreach ($targets as $targetGroup) {
+            if (!$this->deliverToGroup($targetGroup, $message, $eventKey, 'running')) {
+                $allSuccess = false;
+            }
+        }
+
+        return $allSuccess;
     }
 
     /**
-     * Menghapus pesan WhatsApp di aplikasi via Node.js berdasarkan message_id,
-     * lalu membersihkan data log di database.
+     * Kirim pesan teks langsung ke WhatsApp Group tertentu (atau default group).
      */
-    public function deleteDailyWhatsAppLogs()
-    {
-        $logs = WhatsappLog::all();
+    public function sendGroupMessage(
+        string $message,
+        ?string $groupCode = null,
+        string $eventKey = 'manual',
+        ?string $gatewayUrlOverride = null
+    ): bool {
+        $setting = WhatsappSetting::with('testGroup')->first();
+        $mode = $setting?->mode === 'testing' ? 'testing' : 'running';
 
-        if ($logs->isEmpty()) {
-            Log::info("Tidak ada log WhatsApp yang perlu dibersihkan.");
-            return;
-        }
-
-        $gatewayUrl = env('WA_GATEWAY_URL', 'http://localhost:50521');
-        $apiKey = env('WA_GATEWAY_KEY', 'my-secret-key');
-
-        foreach ($logs as $log) {
-            if (!empty($log->message_id)) {
-                try {
-                    $response = Http::withHeaders([
-                        'x-api-key' => $apiKey,
-                    ])->delete($gatewayUrl . '/delete-message', [
-                        'message_id' => $log->message_id,
-                    ]);
-
-                    if ($response->successful()) {
-                        Log::info("Berhasil menghapus pesan WhatsApp ID: {$log->message_id}");
-                        $log->delete();
-                    } else {
-                        Log::warning("Gagal menghapus pesan ID {$log->message_id}: " . $response->body());
-                    }
-
-                    // Beri jeda 0.5 detik agar tidak terlalu cepat
-                    usleep(500000);
-
-                } catch (\Exception $e) {
-                    Log::error("Error koneksi saat menghapus pesan WA ID {$log->message_id}: " . $e->getMessage());
-                }
-            } else {
-                $log->delete();
+        if ($groupCode) {
+            $targetGroup = WhatsappGroup::where('code_group', $groupCode)->first();
+            if (!$targetGroup) {
+                $targetGroup = new WhatsappGroup([
+                    'code_group' => $groupCode,
+                    'name' => $groupCode,
+                ]);
             }
+        } elseif ($mode === 'testing') {
+            $targetGroup = $setting?->testGroup;
+            if (!$targetGroup) {
+                Log::error('Mode Testing aktif, tetapi Group Testing belum dipilih.');
+                return false;
+            }
+            $message = "🧪 *[MODE TESTING]*\n\n" . $message;
+        } else {
+            $targetGroup = $this->getDefaultGroup();
         }
 
-        // Opsional: Jika ingin memastikan tabel benar-benar bersih total setelah perulangan
-        // WhatsappLog::truncate();
+        if (!$targetGroup) {
+            Log::error('Gagal mengirim WA: Belum ada data Grup WhatsApp yang tersimpan di database.');
+            return false;
+        }
 
-        Log::info("Proses pembersihan pesan WhatsApp dan table whatsapp_logs selesai.");
+        return $this->deliverToGroup($targetGroup, $message, $eventKey, $groupCode ? 'direct' : $mode, $gatewayUrlOverride);
+    }
+
+    /**
+     * Ambil grup default (is_default = true), atau fallback ke grup pertama.
+     */
+    public function getDefaultGroup(): ?WhatsappGroup
+    {
+        return WhatsappGroup::where('is_default', true)->first()
+            ?? WhatsappGroup::where('code_group', '120363431380455863@g.us')->first()
+            ?? WhatsappGroup::first();
+    }
+
+    /**
+     * Eksekusi pengiriman HTTP ke server.js dan catat hasilnya ke tabel whatsapp_logs.
+     */
+    private function deliverToGroup(
+        WhatsappGroup $targetGroup,
+        string $message,
+        string $eventKey,
+        string $mode,
+        ?string $gatewayUrlOverride = null
+    ): bool {
+        $gatewayUrl = rtrim($gatewayUrlOverride ?: (string) config('whatsapp.url', 'http://localhost:50521'), '/');
+        $apiKey = (string) config('whatsapp.api_key', 'my-secret-key');
+
+        try {
+            $response = Http::timeout(10)->withHeaders([
+                'x-api-key' => $apiKey,
+            ])->post($gatewayUrl . '/send-text', [
+                'target' => $targetGroup->code_group,
+                'message' => $message,
+            ]);
+
+            if ($response->successful()) {
+                WhatsappLog::create([
+                    'event_key' => $eventKey,
+                    'target_group' => $targetGroup->code_group,
+                    'group_name' => $targetGroup->name,
+                    'message' => $message,
+                    'message_id' => $response->json('message_id'),
+                    'status' => 'sent',
+                    'mode' => $mode,
+                ]);
+
+                return true;
+            }
+
+            Log::error("Gagal mengirim WA Gateway ({$eventKey}): " . $response->body());
+            WhatsappLog::create([
+                'event_key' => $eventKey,
+                'target_group' => $targetGroup->code_group,
+                'group_name' => $targetGroup->name,
+                'message' => $message,
+                'message_id' => null,
+                'status' => 'failed',
+                'mode' => $mode,
+            ]);
+
+            return false;
+        } catch (\Throwable $e) {
+            Log::error("Error Koneksi ke WA Gateway ({$eventKey}): " . $e->getMessage());
+            WhatsappLog::create([
+                'event_key' => $eventKey,
+                'target_group' => $targetGroup->code_group,
+                'group_name' => $targetGroup->name,
+                'message' => $message,
+                'message_id' => null,
+                'status' => 'failed',
+                'mode' => $mode,
+            ]);
+
+            return false;
+        }
     }
 }

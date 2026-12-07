@@ -6,5 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class WhatsappLog extends Model
 {
-    protected $fillable = ['target_group', 'message', 'message_id', 'status'];
+    protected $fillable = [
+        'event_key',
+        'target_group',
+        'group_name',
+        'message',
+        'message_id',
+        'status',
+        'mode',
+    ];
 }

@@ -1,6 +1,5 @@
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script>
-    $(document).ready(function() {
+    document.addEventListener('DOMContentLoaded', function() {
         $('#name').focus();
         // 1. Load Data User saat halaman pertama dibuka
         loadUsers();

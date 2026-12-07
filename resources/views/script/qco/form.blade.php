@@ -1,7 +1,3 @@
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<!-- apexcharts -->
-<script src="https://cdn.jsdelivr.net/npm/apexcharts@3.37.1/dist/apexcharts.min.js"
-    integrity="sha256-+vh8GkaU7C9/wbSLIcwq82tQ2wTf44aOHA8HlBMwRI8=" crossorigin="anonymous"></script>
 <script>
     window.globalData = {
         qcoList: @json($qcoList),
@@ -13,7 +9,7 @@
 
     const preparationFileBaseUrl = @json(url('/QCO/preparation-file'));
 
-    $(document).ready(function() {
+    document.addEventListener('DOMContentLoaded', function() {
         $('#input_cso').on('submit', function(e) {
             e.preventDefault();
             if ($('#description').val() == "-") {

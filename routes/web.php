@@ -1,33 +1,13 @@
 <?php
 
 use App\Http\Controllers\CellInfoController;
-use App\Http\Controllers\folder_test\testController;
 use App\Http\Controllers\PlanMasterController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QcoController;
 use App\Http\Controllers\qcoDashboardController;
 use App\Http\Controllers\QcoListController;
 use App\Http\Controllers\WhatsappController;
-use App\Services\WhatsappService;
 use Illuminate\Support\Facades\Route;
-
-Route::get('/test-delete-wa-logs', function (WhatsappService $whatsappService) {
-    try {
-        $whatsappService->deleteDailyWhatsAppLogs();
-        return response()->json([
-            'success' => true,
-            'message' => 'Proses hapus pesan WhatsApp dan log berhasil dijalankan!'
-        ]);
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false,
-            'error' => $e->getMessage()
-        ], 500);
-    }
-});
-Route::get('/', function () {
-    return view('welcome');
-});
 
 Route::get('/', function () {
     return view('welcome');
@@ -67,23 +47,27 @@ Route::middleware('auth')->group(function () {
     Route::POST('/QCO/List', [QcoListController::class, 'store'])->name('QCO.import_list');
     Route::get('/QCO/List/main', [QcoListController::class, 'main'])->name('QCO.list.main');
     Route::get('/QCO/{id}/edit', [QcoListController::class, 'edit'])->name('QCO.edit');
-    Route::put('/QCO/{id}', [QcoListController::class, 'update'])->name('QCO.update'); // Menggunakan POST + _method PUT
-    Route::delete('/QCO/{id}', [QcoListController::class, 'destroy'])->name('QCO.destroy');
+    Route::put('/QCO/{id}', [QcoListController::class, 'update'])->name('QCO.list.update'); // Menggunakan POST + _method PUT
+    Route::delete('/QCO/{id}', [QcoListController::class, 'destroy'])->name('QCO.list.destroy');
 
     Route::get('/plan-master', [PlanMasterController::class, 'index'])->name('plan_master.index');
     Route::post('/plan-master/import', [PlanMasterController::class, 'import'])->name('plan_master.import');
 
-    Route::get('/whatsapp/management', [WhatsappController::class, 'index'])->name('whatsapp.index');
-    Route::get('/whatsapp/sync', [WhatsappController::class, 'syncGroups'])->name('whatsapp.sync');
-
-    Route::get('/test', [testController::class, 'test']);
-    Route::get('/testOverDue', [testController::class, 'testOverDue']);
+    Route::middleware('nik:187225')->group(function () {
+        Route::get('/whatsapp/management', [WhatsappController::class, 'index'])->name('whatsapp.index');
+        Route::get('/whatsapp/sync', [WhatsappController::class, 'syncGroups'])->name('whatsapp.sync');
+        Route::get('/whatsapp/gateway/status', [WhatsappController::class, 'gatewayStatus'])->name('whatsapp.gateway.status');
+        Route::get('/whatsapp/gateway/groups', [WhatsappController::class, 'fetchGatewayGroups'])->name('whatsapp.gateway.groups');
+        Route::post('/whatsapp/groups', [WhatsappController::class, 'storeGroup'])->name('whatsapp.groups.store');
+        Route::put('/whatsapp/groups/{id}', [WhatsappController::class, 'updateGroup'])->name('whatsapp.groups.update');
+        Route::delete('/whatsapp/groups/{id}', [WhatsappController::class, 'destroyGroup'])->name('whatsapp.groups.destroy');
+        Route::post('/whatsapp/groups/{id}/default', [WhatsappController::class, 'setDefaultGroup'])->name('whatsapp.groups.default');
+        Route::post('/whatsapp/groups/{id}/test', [WhatsappController::class, 'testSendGroup'])->name('whatsapp.groups.test');
+        Route::post('/whatsapp/settings', [WhatsappController::class, 'updateSettings'])->name('whatsapp.settings.update');
+        Route::put('/whatsapp/routes/{id}', [WhatsappController::class, 'updateRoute'])->name('whatsapp.routes.update');
+        Route::post('/whatsapp/routes/{id}/test', [WhatsappController::class, 'testEventRoute'])->name('whatsapp.routes.test');
+    });
 
 });
-
-
-
-
-
 
 require __DIR__.'/auth.php';
