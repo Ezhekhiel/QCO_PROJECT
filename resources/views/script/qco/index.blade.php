@@ -1127,25 +1127,27 @@
         }
     }
     // 1. Handle saat user memilih file (Akumulasi & Auto-Check)
-    $(document).on('change', '.file-input-item', function(e) {
-        let index = $(this).data('index');
-        let newFiles = Array.from(e.target.files);
+    document.addEventListener('DOMContentLoaded', function() {
+        $(document).on('change', '.file-input-item', function(e) {
+            let index = $(this).data('index');
+            let newFiles = Array.from(e.target.files);
 
-        if (newFiles.length > 0) {
-            // Tambahkan file baru ke array yang sudah ada (akumulasi dari folder berbeda)
-            newFiles.forEach(file => {
-                rowFilesMap[index].push(file);
-            });
+            if (newFiles.length > 0) {
+                // Tambahkan file baru ke array yang sudah ada (akumulasi dari folder berbeda)
+                newFiles.forEach(file => {
+                    rowFilesMap[index].push(file);
+                });
 
-            // OTOMATIS CHECKLIST JIKA USER MEMILIH FILE
-            $(`#list-${window.globalData.listPreparation[index].id}`).prop('checked', true);
+                // OTOMATIS CHECKLIST JIKA USER MEMILIH FILE
+                $(`#list-${window.globalData.listPreparation[index].id}`).prop('checked', true);
 
-            // Render ulang tampilan preview file
-            renderFileList(index);
-        }
+                // Render ulang tampilan preview file
+                renderFileList(index);
+            }
 
-        // Reset value input file agar bisa memilih file dengan nama yang sama lagi jika diperlukan
-        $(this).val('');
+            // Reset value input file agar bisa memilih file dengan nama yang sama lagi jika diperlukan
+            $(this).val('');
+        });
     });
 
     // 2. Fungsi Render Daftar File & Tombol Hapus (X)
@@ -1224,18 +1226,20 @@
     }
 
     // 3. Handle Tombol Hapus (X) per File
-    $(document).on('click', '.remove-file-item', function() {
-        let rowIndex = $(this).data('row');
-        let fileIndex = $(this).data('fileindex');
+    document.addEventListener('DOMContentLoaded', function() {
+        $(document).on('click', '.remove-file-item', function() {
+            let rowIndex = $(this).data('row');
+            let fileIndex = $(this).data('fileindex');
 
-        // Hapus file dari array berdasarkan index-nya
-        rowFilesMap[rowIndex].splice(fileIndex, 1);
+            // Hapus file dari array berdasarkan index-nya
+            rowFilesMap[rowIndex].splice(fileIndex, 1);
 
-        // Render ulang preview
-        renderFileList(rowIndex);
+            // Render ulang preview
+            renderFileList(rowIndex);
 
-        // (Opsional) Jika file habis dihapus, apakah checkbox mau di-uncheck otomatis?
-        // Biarkan tetap tercheck atau uncheck sesuai kebutuhan.
+            // (Opsional) Jika file habis dihapus, apakah checkbox mau di-uncheck otomatis?
+            // Biarkan tetap tercheck atau uncheck sesuai kebutuhan.
+        });
     });
 
     function triggerReminder() {

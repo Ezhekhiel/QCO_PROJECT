@@ -319,20 +319,22 @@
         }
     }
 
-    $(document).on('change', '.file-input-item', function(e) {
-        let index = $(this).data('index');
-        let newFiles = Array.from(e.target.files);
+    document.addEventListener('DOMContentLoaded', function() {
+        $(document).on('change', '.file-input-item', function(e) {
+            let index = $(this).data('index');
+            let newFiles = Array.from(e.target.files);
 
-        if (newFiles.length > 0) {
-            newFiles.forEach(file => {
-                rowFilesMap[index].push(file);
-            });
+            if (newFiles.length > 0) {
+                newFiles.forEach(file => {
+                    rowFilesMap[index].push(file);
+                });
 
-            $(`#list-${window.globalData.listPreparation[index].id}`).prop('checked', true);
-            renderFileList(index);
-        }
+                $(`#list-${window.globalData.listPreparation[index].id}`).prop('checked', true);
+                renderFileList(index);
+            }
 
-        $(this).val('');
+            $(this).val('');
+        });
     });
 
 
@@ -455,21 +457,23 @@
         });
     }
 
-    $(document).on('click', '.remove-file-item', function() {
-        let rowIndex = $(this).data('row');
-        let fileIndex = $(this).data('fileindex');
+    document.addEventListener('DOMContentLoaded', function() {
+        $(document).on('click', '.remove-file-item', function() {
+            let rowIndex = $(this).data('row');
+            let fileIndex = $(this).data('fileindex');
 
-        rowFilesMap[rowIndex].splice(fileIndex, 1);
-        renderFileList(rowIndex);
-    });
+            rowFilesMap[rowIndex].splice(fileIndex, 1);
+            renderFileList(rowIndex);
+        });
 
-    // Preview PDF dan gambar: buka file asli di tab baru.
-    $(document).on('click', '#preparation_list .preview-file-item', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        const url = $(this).attr('data-preview-url');
-        if (url) {
-            window.open(url, '_blank', 'noopener');
-        }
+        // Preview PDF dan gambar: buka file asli di tab baru.
+        $(document).on('click', '#preparation_list .preview-file-item', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const url = $(this).attr('data-preview-url');
+            if (url) {
+                window.open(url, '_blank', 'noopener');
+            }
+        });
     });
 </script>
