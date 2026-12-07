@@ -137,7 +137,11 @@ class QcoService {
         $eventKey = $status_plan === 'rescheduled' ? 'qco_rescheduled' : 'qco_created';
 
         try {
-            $this->whatsappService->sendEventMessage($eventKey, $message);
+            $this->whatsappService->sendEventMessage($eventKey, $message, [
+                'qco_id' => $qco->id,
+                'stage' => $qco->stage,
+                'model' => $qco->model,
+            ]);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -157,7 +161,11 @@ class QcoService {
                 "Mohon di perhatikan! 🙏";
 
         // Kirim pesan menggunakan service WhatsApp yang ada
-        $this->whatsappService->sendEventMessage('qco_cancelled', $message);
+        $this->whatsappService->sendEventMessage('qco_cancelled', $message, [
+            'qco_id' => $data['id'] ?? null,
+            'stage' => $data['stage'] ?? null,
+            'model' => $data['model'] ?? null,
+        ]);
 
         // Kembalikan data jika diperlukan, atau return true
         return true;

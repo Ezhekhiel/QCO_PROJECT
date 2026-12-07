@@ -13,9 +13,12 @@ class WhatsappService
 {
     /**
      * Kirim pesan berdasarkan event_key pada tabel whatsapp_routes,
-     * menghormati mode Running vs Testing (Sandbox) di whatsapp_settings.
+     * menghormati mode Running vs Testing (Sandbox) di whatsapp_settings,
+     * serta otomatis memicu notifikasi ke Android Flutter (FCM & app_notifications).
+     *
+     * @param array<string, mixed> $context
      */
-    public function sendEventMessage(string $eventKey, string $message): bool
+    public function sendEventMessage(string $eventKey, string $message, array $context = []): bool
     {
         $setting = WhatsappSetting::with('testGroup')->first();
         $mode = $setting?->mode === 'testing' ? 'testing' : 'running';
@@ -27,31 +30,38 @@ class WhatsappService
             return false;
         }
 
+        $allSuccess = false;
+
         if ($mode === 'testing') {
             $testGroup = $setting?->testGroup;
             if (!$testGroup) {
                 Log::error("Mode Testing aktif, tetapi Group Testing belum dipilih (event: {$eventKey}).");
-                return false;
+            } else {
+                $testMessage = "🧪 *[MODE TESTING - {$eventKey}]*\n\n" . $message;
+                $allSuccess = $this->deliverToGroup($testGroup, $testMessage, $eventKey, 'testing');
             }
+        } else {
+            $targets = ($route && $route->groups->isNotEmpty())
+                ? $route->groups
+                : collect([$this->getDefaultGroup()])->filter();
 
-            $testMessage = "🧪 *[MODE TESTING - {$eventKey}]*\n\n" . $message;
-            return $this->deliverToGroup($testGroup, $testMessage, $eventKey, 'testing');
+            if ($targets->isEmpty()) {
+                Log::error("Gagal mengirim WA ({$eventKey}): Belum ada Grup WhatsApp terdaftar.");
+            } else {
+                $allSuccess = true;
+                foreach ($targets as $targetGroup) {
+                    if (!$this->deliverToGroup($targetGroup, $message, $eventKey, 'running')) {
+                        $allSuccess = false;
+                    }
+                }
+            }
         }
 
-        $targets = ($route && $route->groups->isNotEmpty())
-            ? $route->groups
-            : collect([$this->getDefaultGroup()])->filter();
-
-        if ($targets->isEmpty()) {
-            Log::error("Gagal mengirim WA ({$eventKey}): Belum ada Grup WhatsApp terdaftar.");
-            return false;
-        }
-
-        $allSuccess = true;
-        foreach ($targets as $targetGroup) {
-            if (!$this->deliverToGroup($targetGroup, $message, $eventKey, 'running')) {
-                $allSuccess = false;
-            }
+        // Kirim juga notifikasi ke aplikasi Android Flutter (riwayat DB + FCM)
+        try {
+            app(FirebaseService::class)->sendByEvent($eventKey, $message, $context);
+        } catch (\Throwable $e) {
+            Log::error("Error mengirim FCM ({$eventKey}): " . $e->getMessage());
         }
 
         return $allSuccess;

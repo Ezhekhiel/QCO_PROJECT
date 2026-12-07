@@ -230,8 +230,6 @@
 
                         <div class="card-body">
                             <style>
-                                @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap');
-
                                 .calendar-grid {
                                     display: grid;
                                     grid-template-columns: repeat(7, minmax(0, 1fr));

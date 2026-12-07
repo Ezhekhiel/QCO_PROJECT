@@ -9,8 +9,31 @@
 
     const preparationFileBaseUrl = @json(url('/QCO/preparation-file'));
 
-    document.addEventListener('DOMContentLoaded', function() {
-        $('#input_cso').on('submit', function(e) {
+    function onJqueryReady(callback) {
+        function runWhenReady() {
+            if (window.jQuery) {
+                callback();
+            } else {
+                setTimeout(runWhenReady, 30);
+            }
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', runWhenReady);
+        } else {
+            runWhenReady();
+        }
+    }
+
+    function notifyUser(title, text, icon) {
+        if (typeof window.Swal !== 'undefined') {
+            return window.Swal.fire({ title, text, icon });
+        }
+        alert(`${title}\n${text}`);
+        return Promise.resolve();
+    }
+
+    onJqueryReady(function() {
+        $(document).on('submit', '#input_cso', function(e) {
             e.preventDefault();
             if ($('#description').val() == "-") {
                 Swal.fire('Gagal!', "Description harus di isi atau tidak boleh hanya '-'!" ||
@@ -64,19 +87,24 @@
             });
         });
 
-        $('#formQCO').on('submit', function(e) {
+        $(document).on('submit', '#formQCO', function(e) {
             e.preventDefault();
 
             let formData = new FormData();
+            let csrfToken = $('#formQCO input[name="_token"]').val() || $('meta[name="csrf-token"]').attr('content') || '';
             formData.append('id_qco', $('#id_qco').val());
-            formData.append('_token', $('input[name="_token"]').val());
+            formData.append('_token', csrfToken);
 
             let hasError = false;
             let errorMessage = '';
             let newItemCount = 0;
+            const maxFileBytes = 10 * 1024 * 1024; // 10 MB per file (sesuai validasi server)
 
             $.each(rowFilesMap, function(index, files) {
-                let checkbox = $(`#list-${window.globalData.listPreparation[index].id}`);
+                let prepItem = window.globalData.listPreparation[index];
+                if (!prepItem) return true;
+
+                let checkbox = $(`#list-${prepItem.id}`);
 
                 if (checkbox.is(':disabled')) {
                     return true;
@@ -95,6 +123,14 @@
                         return false;
                     }
 
+                    for (let i = 0; i < files.length; i++) {
+                        if (files[i].size > maxFileBytes) {
+                            hasError = true;
+                            errorMessage = `File "${files[i].name}" melebihi batas maksimal 10 MB!`;
+                            return false;
+                        }
+                    }
+
                     formData.append(`items[${index}][id_list]`, idList);
 
                     files.forEach(file => {
@@ -104,52 +140,74 @@
             });
 
             if (hasError) {
-                Swal.fire({
-                    title: 'Peringatan!',
-                    text: errorMessage,
-                    icon: 'warning'
-                });
+                notifyUser('Peringatan!', errorMessage, 'warning');
                 return;
             }
 
             if (newItemCount === 0) {
-                Swal.fire({
-                    title: 'Info',
-                    text: 'Pilih minimal satu item baru dan lampirkan filenya.',
-                    icon: 'info'
-                });
+                notifyUser('Info', 'Pilih minimal satu item baru dan lampirkan filenya.', 'info');
                 return;
             }
+
+            const $submitBtn = $('#btnSubmit');
 
             $.ajax({
                 url: "{{ route('QCO.preparation.store') }}",
                 method: "POST",
                 data: formData,
+                dataType: 'json',
+                timeout: 60000,
                 contentType: false,
                 processData: false,
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                beforeSend: function() {
+                    $submitBtn.prop('disabled', true).html(
+                        '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Mengupload...'
+                    );
+                },
                 success: function(response) {
-                    if (response.success) {
-                        Swal.fire({
-                            title: 'Berhasil!',
-                            text: response.message,
-                            icon: 'success',
-                            timer: 1500,
-                            showConfirmButton: false
-                        }).then(() => {
+                    if (response && response.success) {
+                        if (typeof window.Swal !== 'undefined') {
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: response.message,
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            alert(response.message);
                             location.reload();
-                        });
+                        }
                     } else {
-                        Swal.fire('Gagal!', response.message || 'Terjadi kesalahan.',
-                            'error');
+                        notifyUser('Gagal!', (response && response.message) || 'Terjadi kesalahan.', 'error');
                     }
                 },
-                error: function(xhr) {
+                error: function(xhr, status) {
                     let errMessage = 'Terjadi kesalahan pada server.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                    if (status === 'timeout') {
+                        errMessage = 'Upload timeout (koneksi Wi-Fi terlalu lambat). Coba unggah file lebih sedikit atau cek sinyal Wi-Fi.';
+                    } else if (xhr.status === 413) {
+                        errMessage = 'Ukuran total file terlalu besar untuk server.';
+                    } else if (xhr.status === 419) {
+                        errMessage = 'Sesi halaman sudah habis (CSRF expired). Silakan refresh halaman lalu coba lagi.';
+                    } else if (xhr.status === 0) {
+                        errMessage = 'Koneksi ke server terputus. Pastikan Wi-Fi terhubung ke server dan server aktif.';
+                    } else if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        errMessage = Object.values(xhr.responseJSON.errors)[0][0];
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
                         errMessage = xhr.responseJSON.message;
                     }
-                    Swal.fire('Gagal!', errMessage, 'error');
-                    console.log(xhr.responseText);
+                    notifyUser('Gagal!', errMessage, 'error');
+                    console.log('Upload error:', xhr.status, xhr.responseText);
+                },
+                complete: function() {
+                    $submitBtn.prop('disabled', false).text('Simpan Data');
                 }
             });
         });
@@ -319,7 +377,7 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    onJqueryReady(function() {
         $(document).on('change', '.file-input-item', function(e) {
             let index = $(this).data('index');
             let newFiles = Array.from(e.target.files);
@@ -457,7 +515,7 @@
         });
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    onJqueryReady(function() {
         $(document).on('click', '.remove-file-item', function() {
             let rowIndex = $(this).data('row');
             let fileIndex = $(this).data('fileindex');

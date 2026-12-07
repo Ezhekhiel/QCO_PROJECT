@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\UserDeviceToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -65,6 +66,12 @@ class AuthApiController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
+        if ($fcmToken = $request->input('fcm_token')) {
+            UserDeviceToken::where('token_hash', hash('sha256', trim((string) $fcmToken)))
+                ->where('user_id', $request->user()->id)
+                ->delete();
+        }
+
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json([

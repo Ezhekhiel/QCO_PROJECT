@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\NotificationApiController;
 use App\Http\Controllers\Api\QcoApiController;
 use App\Http\Controllers\WhatsappController;
 use Illuminate\Support\Facades\Route;
@@ -37,4 +38,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Akses file lampiran preparation
     Route::get('/qco/preparation-file/{id}/view', [QcoApiController::class, 'viewPreparationFile'])->whereNumber('id');
     Route::get('/qco/preparation-file/{id}/download', [QcoApiController::class, 'downloadPreparationFile'])->whereNumber('id');
+
+    // FCM Token & Riwayat Notifikasi Android Flutter
+    Route::post('/fcm-token', [NotificationApiController::class, 'registerToken']);
+    Route::delete('/fcm-token', [NotificationApiController::class, 'removeToken']);
+    Route::get('/notifications', [NotificationApiController::class, 'index']);
+    Route::post('/notifications/read-all', [NotificationApiController::class, 'markAllAsRead']);
+    Route::post('/notifications/{id}/read', [NotificationApiController::class, 'markAsRead'])->whereNumber('id');
+    Route::post('/notifications/test', [NotificationApiController::class, 'sendTest']);
 });

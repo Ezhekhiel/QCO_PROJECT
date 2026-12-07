@@ -54,4 +54,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(qco::class, 'nik', 'nik');
     }
+
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(UserDeviceToken::class);
+    }
+
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class);
+    }
 }
