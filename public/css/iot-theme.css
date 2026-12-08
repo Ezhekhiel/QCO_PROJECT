@@ -1,0 +1,2199 @@
+/* ==========================================================================
+   IoT Center Dynamic Dark Theme (Standalone & Reusable)
+   File : public/css/iot-theme.css
+   --------------------------------------------------------------------------
+   Cara pakai di project ini maupun project lain (Laravel / AdminLTE / Bootstrap 5):
+   1. Salin file ini ke public/css/iot-theme.css lalu muat setelah bootstrap/adminlte:
+      <link rel="stylesheet" href="{{ asset('css/iot-theme.css') }}" />
+   2. Terapkan class pada elemen:
+      - Sidebar gelap  : <aside class="app-sidebar iot-dark-sidebar" ...>
+      - Halaman gelap  : <body class="... iot-dark-page"> atau data-bs-theme="dark"
+      - Ganti preset   : tambahkan data-iot-preset="midnight | emerald | carbon | crimson" pada <body>
+      - Custom warna   : cukup override variabel --iot-* di :root
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. DESIGN TOKENS (DEFAULT PRESET: MIDNIGHT BLUE - TEAL)
+   -------------------------------------------------------------------------- */
+:root {
+    /* Canvas & Surface */
+    --iot-bg-canvas: #060b16;
+    --iot-bg-header: rgba(11, 17, 32, 0.92);
+    --iot-bg-footer: #0b1120;
+    --iot-bg-surface-1: #0d1526;
+    --iot-bg-surface-2: #132036;
+    --iot-bg-glass: rgba(15, 23, 42, 0.62);
+
+    /* Sidebar Gradient */
+    --iot-sidebar-grad: linear-gradient(180deg, #0b1120 0%, #0f172a 45%, #0d1f33 82%, #0a1929 100%);
+    --iot-sidebar-glow-top: rgba(37, 99, 235, 0.16);
+    --iot-sidebar-glow-bottom: rgba(6, 182, 212, 0.12);
+
+    /* Hero Gradient & Orbs */
+    --iot-hero-grad: linear-gradient(125deg, #090e1c 0%, #0f1b35 35%, #0d2538 70%, #0a1f2e 100%);
+    --iot-orb-1: #2563eb;
+    --iot-orb-2: #06b6d4;
+    --iot-orb-3: #10b981;
+
+    /* Brand & Accent */
+    --iot-primary: #2563eb;
+    --iot-accent: #38bdf8;
+    --iot-accent-soft: #bae6fd;
+    --iot-title-grad: linear-gradient(90deg, #f8fafc 0%, #bae6fd 55%, #38bdf8 100%);
+
+    /* Text */
+    --iot-text-strong: #f8fafc;
+    --iot-text-primary: #e2e8f0;
+    --iot-text-secondary: #cbd5e1;
+    --iot-text-muted: #94a3b8;
+    --iot-text-dim: #64748b;
+
+    /* Borders & Shadows */
+    --iot-border-subtle: rgba(148, 163, 184, 0.14);
+    --iot-border-accent: rgba(56, 189, 248, 0.22);
+    --iot-border-hover: rgba(56, 189, 248, 0.45);
+    --iot-shadow-deep: 0 20px 45px -15px rgba(2, 6, 23, 0.8);
+    --iot-shadow-card: 0 18px 34px -12px rgba(2, 6, 23, 0.78);
+
+    /* Radius */
+    --iot-radius-hero: 22px;
+    --iot-radius-card: 16px;
+    --iot-radius-chip: 14px;
+    --iot-radius-nav: 10px;
+
+    /* Light Mode Surface Tokens (otomatis dipakai saat data-bs-theme="light") */
+    --iot-light-canvas: #f1f5f9;
+    --iot-light-header: rgba(255, 255, 255, 0.92);
+    --iot-light-footer: #ffffff;
+    --iot-light-surface-1: #ffffff;
+    --iot-light-surface-2: #f8fafc;
+    --iot-light-text-strong: #0f172a;
+    --iot-light-text-primary: #1e293b;
+    --iot-light-text-muted: #64748b;
+    --iot-light-border: rgba(15, 23, 42, 0.09);
+    --iot-light-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.14);
+
+    /* Module Jewel-Tone Gradients */
+    --iot-grad-blue: linear-gradient(135deg, #1d4ed8 0%, #0e7490 100%);
+    --iot-grad-rose: linear-gradient(135deg, #be123c 0%, #c2410c 100%);
+    --iot-grad-teal: linear-gradient(135deg, #0f766e 0%, #0369a1 100%);
+    --iot-grad-emerald: linear-gradient(135deg, #047857 0%, #15803d 100%);
+    --iot-grad-indigo: linear-gradient(135deg, #1e40af 0%, #0891b2 100%);
+    --iot-grad-amber: linear-gradient(135deg, #b45309 0%, #991b1b 100%);
+}
+
+/* Preset: Emerald Dark (Cocok untuk Energy / Environment / TH) */
+[data-iot-preset="emerald"] {
+    --iot-sidebar-grad: linear-gradient(180deg, #071312 0%, #0b1f1c 50%, #0a2926 100%);
+    --iot-sidebar-glow-top: rgba(16, 185, 129, 0.16);
+    --iot-sidebar-glow-bottom: rgba(6, 182, 212, 0.12);
+    --iot-hero-grad: linear-gradient(125deg, #061211 0%, #0b2420 40%, #0d302c 75%, #092129 100%);
+    --iot-orb-1: #10b981;
+    --iot-orb-2: #06b6d4;
+    --iot-orb-3: #84cc16;
+    --iot-accent: #34d399;
+    --iot-title-grad: linear-gradient(90deg, #f8fafc 0%, #a7f3d0 55%, #34d399 100%);
+    --iot-border-accent: rgba(52, 211, 153, 0.22);
+    --iot-border-hover: rgba(52, 211, 153, 0.45);
+}
+
+/* Preset: Carbon Steel (Cocok untuk Manufacturing / Industrial Netral) */
+[data-iot-preset="carbon"] {
+    --iot-bg-canvas: #090b10;
+    --iot-bg-header: rgba(15, 18, 25, 0.94);
+    --iot-bg-footer: #0f1219;
+    --iot-bg-surface-1: #12161f;
+    --iot-bg-surface-2: #181e2a;
+    --iot-sidebar-grad: linear-gradient(180deg, #0e1117 0%, #141923 55%, #111824 100%);
+    --iot-sidebar-glow-top: rgba(148, 163, 184, 0.12);
+    --iot-sidebar-glow-bottom: rgba(56, 189, 248, 0.1);
+    --iot-hero-grad: linear-gradient(125deg, #0d1017 0%, #171c26 45%, #121d2b 100%);
+    --iot-orb-1: #64748b;
+    --iot-orb-2: #0ea5e9;
+    --iot-orb-3: #f59e0b;
+    --iot-accent: #60a5fa;
+    --iot-title-grad: linear-gradient(90deg, #ffffff 0%, #cbd5e1 55%, #60a5fa 100%);
+}
+
+/* Preset: Crimson Alert (Cocok untuk Andon / Security / Alarm Center) */
+[data-iot-preset="crimson"] {
+    --iot-sidebar-grad: linear-gradient(180deg, #12090e 0%, #1c1018 50%, #1b1322 100%);
+    --iot-sidebar-glow-top: rgba(244, 63, 94, 0.16);
+    --iot-sidebar-glow-bottom: rgba(245, 158, 11, 0.12);
+    --iot-hero-grad: linear-gradient(125deg, #14090f 0%, #241019 42%, #291518 75%, #171221 100%);
+    --iot-orb-1: #e11d48;
+    --iot-orb-2: #f97316;
+    --iot-orb-3: #fbbf24;
+    --iot-accent: #fb7185;
+    --iot-title-grad: linear-gradient(90deg, #fff1f2 0%, #fecdd3 55%, #fb923c 100%);
+    --iot-border-accent: rgba(251, 113, 133, 0.24);
+    --iot-border-hover: rgba(251, 113, 133, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+   2. PAGE SHELL — OTOMATIS MENGIKUTI LIGHT MODE & DARK MODE (data-bs-theme)
+   -------------------------------------------------------------------------- */
+/* Light Mode Shell */
+body[data-bs-theme="light"] .app-wrapper,
+body[data-bs-theme="light"] .app-main {
+    background: var(--iot-light-canvas) !important;
+    color: var(--iot-light-text-primary);
+}
+
+body[data-bs-theme="light"] #display_header.app-header {
+    background: var(--iot-light-header) !important;
+    border-bottom: 1px solid var(--iot-light-border) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+body[data-bs-theme="light"] .app-footer {
+    background: var(--iot-light-footer) !important;
+    border-top: 1px solid var(--iot-light-border) !important;
+    color: var(--iot-light-text-muted) !important;
+}
+
+body[data-bs-theme="light"] .app-footer strong {
+    color: var(--iot-light-text-strong);
+}
+
+/* Dark Mode Shell (atau halaman yang memaksa .iot-dark-page saat belum di-switch ke light) */
+body[data-bs-theme="dark"] .app-wrapper,
+body[data-bs-theme="dark"] .app-main,
+body.iot-dark-page:not([data-bs-theme="light"]) .app-wrapper,
+body.iot-dark-page:not([data-bs-theme="light"]) .app-main {
+    background:
+        radial-gradient(circle at 15% 0%, var(--iot-sidebar-glow-top) 0%, transparent 40%),
+        radial-gradient(circle at 85% 100%, var(--iot-sidebar-glow-bottom) 0%, transparent 45%),
+        var(--iot-bg-canvas) !important;
+    color: var(--iot-text-primary);
+}
+
+body[data-bs-theme="dark"] #display_header.app-header,
+body.iot-dark-page:not([data-bs-theme="light"]) #display_header.app-header {
+    background: var(--iot-bg-header) !important;
+    border-bottom: 1px solid var(--iot-border-accent) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+body[data-bs-theme="dark"] #display_header.app-header .nav-link,
+body[data-bs-theme="dark"] #display_header.app-header .btn-outline-secondary,
+body.iot-dark-page:not([data-bs-theme="light"]) #display_header.app-header .nav-link,
+body.iot-dark-page:not([data-bs-theme="light"]) #display_header.app-header .btn-outline-secondary {
+    color: var(--iot-text-secondary) !important;
+    border-color: rgba(148, 163, 184, 0.25) !important;
+}
+
+body[data-bs-theme="dark"] #display_header.app-header .nav-link:hover,
+body[data-bs-theme="dark"] #display_header.app-header .btn-outline-secondary:hover,
+body.iot-dark-page:not([data-bs-theme="light"]) #display_header.app-header .nav-link:hover,
+body.iot-dark-page:not([data-bs-theme="light"]) #display_header.app-header .btn-outline-secondary:hover {
+    color: var(--iot-accent) !important;
+    border-color: var(--iot-border-hover) !important;
+    background: rgba(56, 189, 248, 0.1) !important;
+}
+
+body[data-bs-theme="dark"] .app-footer,
+body.iot-dark-page:not([data-bs-theme="light"]) .app-footer {
+    background: var(--iot-bg-footer) !important;
+    border-top: 1px solid var(--iot-border-accent) !important;
+    color: var(--iot-text-muted) !important;
+}
+
+body[data-bs-theme="dark"] .app-footer strong,
+body.iot-dark-page:not([data-bs-theme="light"]) .app-footer strong {
+    color: var(--iot-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   3. DARK GRADIENT SIDEBAR (.iot-dark-sidebar)
+   -------------------------------------------------------------------------- */
+.iot-dark-sidebar {
+    background:
+        radial-gradient(circle at 0% 0%, var(--iot-sidebar-glow-top) 0%, transparent 45%),
+        radial-gradient(circle at 100% 85%, var(--iot-sidebar-glow-bottom) 0%, transparent 48%),
+        var(--iot-sidebar-grad) !important;
+    border-right: 1px solid var(--iot-border-accent);
+    box-shadow: 4px 0 24px -6px rgba(2, 6, 23, 0.65) !important;
+}
+
+.iot-dark-sidebar .sidebar-brand {
+    border-bottom: 1px solid var(--iot-border-subtle);
+    background: rgba(8, 13, 24, 0.45);
+}
+
+.iot-dark-sidebar .brand-image {
+    width: 34px !important;
+    height: 34px !important;
+    max-height: 34px !important;
+    object-fit: contain !important;
+    aspect-ratio: 1 / 1;
+    padding: 4px !important;
+    flex-shrink: 0;
+}
+
+.iot-dark-sidebar .brand-text {
+    font-weight: 700 !important;
+    letter-spacing: 0.6px;
+    background: var(--iot-title-grad);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-header {
+    color: var(--iot-accent);
+    opacity: 0.85;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    padding: 0.65rem 0.9rem 0.3rem;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-link {
+    color: var(--iot-text-primary);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.25px;
+    padding: 0.55rem 0.75rem;
+    border-radius: var(--iot-radius-nav);
+    margin: 2px 6px;
+    display: flex;
+    align-items: center;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    border: 1px solid transparent;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-link > p {
+    flex: 1;
+    min-width: 0;
+    padding-right: 1.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: 0;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-link .nav-arrow {
+    right: 0.75rem;
+    font-size: 0.75rem;
+    color: var(--iot-text-dim);
+    transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-link .nav-icon {
+    color: #8b9cb5;
+    font-size: 0.95rem;
+    transition: color 0.2s ease;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-link:hover {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: var(--iot-border-accent);
+    color: #ffffff;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-link:hover .nav-icon,
+.iot-dark-sidebar .sidebar-menu .nav-link:hover .nav-arrow {
+    color: var(--iot-accent);
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-item.menu-open > .nav-link,
+.iot-dark-sidebar .sidebar-menu .nav-link.active {
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.26) 0%, rgba(6, 182, 212, 0.2) 100%);
+    border-color: var(--iot-border-hover);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 4px 14px -4px rgba(14, 165, 233, 0.25);
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-item.menu-open > .nav-link .nav-icon,
+.iot-dark-sidebar .sidebar-menu .nav-link.active .nav-icon,
+.iot-dark-sidebar .sidebar-menu .nav-item.menu-open > .nav-link .nav-arrow {
+    color: var(--iot-accent);
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-treeview .nav-link {
+    color: var(--iot-text-muted);
+    font-size: 0.78rem;
+    font-weight: 400;
+    padding: 0.45rem 0.75rem 0.45rem 1.4rem;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-treeview .nav-link .nav-icon {
+    color: #475569;
+    font-size: 0.55rem;
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-treeview .nav-link:hover {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: var(--iot-border-accent);
+    color: var(--iot-text-strong);
+}
+
+.iot-dark-sidebar .sidebar-menu .nav-treeview .nav-link:hover .nav-icon {
+    color: var(--iot-accent);
+}
+
+/* --------------------------------------------------------------------------
+   4. HERO BANNER COMPONENT (.iot-hero-card)
+   -------------------------------------------------------------------------- */
+.iot-hero-card {
+    position: relative;
+    border: 1px solid var(--iot-border-accent);
+    border-radius: var(--iot-radius-hero);
+    overflow: hidden;
+    background: var(--iot-hero-grad);
+    background-size: 220% 220%;
+    animation: iotHeroGradient 16s ease infinite;
+    box-shadow: var(--iot-shadow-deep);
+}
+
+@keyframes iotHeroGradient {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+.iot-hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.iot-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(75px);
+    pointer-events: none;
+    opacity: 0.24;
+}
+
+.iot-orb-1 {
+    width: 320px;
+    height: 320px;
+    top: -120px;
+    left: -70px;
+    background: var(--iot-orb-1);
+}
+
+.iot-orb-2 {
+    width: 340px;
+    height: 340px;
+    bottom: -150px;
+    right: -60px;
+    background: var(--iot-orb-2);
+}
+
+.iot-orb-3 {
+    width: 240px;
+    height: 240px;
+    top: -90px;
+    right: 22%;
+    background: var(--iot-orb-3);
+    opacity: 0.16;
+}
+
+.iot-glass-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.4rem 0.95rem;
+    border-radius: 999px;
+    background: var(--iot-bg-glass);
+    border: 1px solid var(--iot-border-subtle);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--iot-text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+.iot-hero-title {
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    background: var(--iot-title-grad);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.iot-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2);
+    display: inline-block;
+    animation: iotPulse 2.2s infinite;
+}
+
+@keyframes iotPulse {
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.2);
+        opacity: 0.65;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   5. SECTION LABEL, KPI CARDS, MODULE CARDS & UTILITY CHIPS
+   -------------------------------------------------------------------------- */
+.iot-section-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--iot-text-dim);
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.iot-section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--iot-border-accent) 0%, transparent 100%);
+}
+
+/* Generic Reusable Dark Surface Card (.iot-card) */
+.iot-card {
+    background: linear-gradient(145deg, var(--iot-bg-surface-1) 0%, var(--iot-bg-surface-2) 100%);
+    border: 1px solid var(--iot-border-subtle);
+    border-radius: var(--iot-radius-card);
+    color: var(--iot-text-primary);
+}
+
+/* KPI Summary Cards */
+.iot-kpi-card {
+    background: linear-gradient(145deg, var(--iot-bg-surface-1) 0%, var(--iot-bg-surface-2) 100%);
+    border: 1px solid var(--iot-border-subtle);
+    border-radius: var(--iot-radius-card);
+    padding: 1.15rem 1.25rem;
+    height: 100%;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.iot-kpi-card:hover {
+    border-color: var(--iot-border-hover);
+    transform: translateY(-2px);
+}
+
+.iot-kpi-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+}
+
+.iot-kpi-value {
+    font-size: 1.65rem;
+    font-weight: 800;
+    color: var(--iot-text-strong);
+    line-height: 1.15;
+}
+
+.iot-kpi-label {
+    font-size: 0.78rem;
+    color: var(--iot-text-muted);
+    font-weight: 500;
+}
+
+/* Module Shortcut Cards */
+.iot-module-card {
+    position: relative;
+    background: linear-gradient(145deg, var(--iot-bg-surface-1) 0%, var(--iot-bg-surface-2) 100%);
+    border: 1px solid var(--iot-border-subtle);
+    border-radius: var(--iot-radius-card);
+    overflow: hidden;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    text-decoration: none;
+    color: var(--iot-text-primary);
+    display: block;
+    height: 100%;
+}
+
+.iot-module-card:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--iot-shadow-card);
+    border-color: var(--iot-border-hover);
+    color: #ffffff;
+}
+
+.iot-module-card .iot-module-title {
+    color: var(--iot-text-strong);
+}
+
+.iot-module-card .iot-module-desc {
+    color: var(--iot-text-muted);
+}
+
+.iot-module-bar {
+    height: 3px;
+    width: 100%;
+    opacity: 0.85;
+}
+
+.iot-module-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    color: var(--iot-text-strong);
+    flex-shrink: 0;
+    box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Reusable Jewel-Tone Gradient Utility Classes */
+.grad-blue {
+    background: var(--iot-grad-blue);
+}
+
+.grad-rose {
+    background: var(--iot-grad-rose);
+}
+
+.grad-teal {
+    background: var(--iot-grad-teal);
+}
+
+.grad-emerald {
+    background: var(--iot-grad-emerald);
+}
+
+.grad-indigo {
+    background: var(--iot-grad-indigo);
+}
+
+.grad-amber {
+    background: var(--iot-grad-amber);
+}
+
+/* Quick Utility Chips */
+.iot-util-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--iot-radius-chip);
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--iot-border-subtle);
+    color: var(--iot-text-secondary);
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.iot-util-chip:hover {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: var(--iot-border-hover);
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+.iot-util-chip i {
+    font-size: 1.05rem;
+    color: var(--iot-accent);
+}
+
+/* --------------------------------------------------------------------------
+   6. LIGHT MODE ADAPTATION UNTUK KOMPONEN (body[data-bs-theme="light"])
+   -------------------------------------------------------------------------- */
+body[data-bs-theme="light"] .iot-card,
+body[data-bs-theme="light"] .iot-kpi-card,
+body[data-bs-theme="light"] .iot-module-card {
+    background: linear-gradient(145deg, var(--iot-light-surface-1) 0%, var(--iot-light-surface-2) 100%);
+    border-color: var(--iot-light-border);
+    color: var(--iot-light-text-primary);
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.1);
+}
+
+body[data-bs-theme="light"] .iot-kpi-card:hover,
+body[data-bs-theme="light"] .iot-module-card:hover {
+    border-color: rgba(14, 165, 233, 0.45);
+    box-shadow: var(--iot-light-shadow);
+    color: var(--iot-light-text-strong);
+}
+
+body[data-bs-theme="light"] .iot-kpi-value,
+body[data-bs-theme="light"] .iot-module-card .iot-module-title {
+    color: var(--iot-light-text-strong);
+}
+
+body[data-bs-theme="light"] .iot-kpi-label,
+body[data-bs-theme="light"] .iot-module-card .iot-module-desc {
+    color: var(--iot-light-text-muted);
+}
+
+body[data-bs-theme="light"] .iot-util-chip {
+    background: var(--iot-light-surface-1);
+    border-color: var(--iot-light-border);
+    color: var(--iot-light-text-primary);
+    box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+}
+
+body[data-bs-theme="light"] .iot-util-chip:hover {
+    background: #eff6ff;
+    border-color: rgba(37, 99, 235, 0.35);
+    color: #0f172a;
+}
+
+body[data-bs-theme="light"] .iot-hero-card {
+    box-shadow: 0 16px 35px -12px rgba(15, 23, 42, 0.28);
+}
+
+/* --------------------------------------------------------------------------
+   7. GLOBAL DARK MODE POLISH (CARDS, MODALS, INPUTS, TABLES & APEXCHARTS)
+   Otomatis berlaku untuk SEMUA halaman saat data-bs-theme="dark"
+   -------------------------------------------------------------------------- */
+body[data-bs-theme="dark"] .card:not(.iot-hero-card):not(.iot-module-card):not(.iot-kpi-card) {
+    background-color: var(--iot-bg-surface-1);
+    border: 1px solid var(--iot-border-subtle);
+    color: var(--iot-text-primary);
+    box-shadow: 0 10px 26px -12px rgba(2, 6, 23, 0.65);
+}
+
+body[data-bs-theme="dark"] .card > .card-header {
+    background-color: rgba(15, 23, 42, 0.65) !important;
+    border-bottom: 1px solid var(--iot-border-subtle) !important;
+    color: var(--iot-text-strong) !important;
+}
+
+body[data-bs-theme="dark"] .card > .card-header .card-title {
+    color: var(--iot-text-strong);
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.3px;
+}
+
+body[data-bs-theme="dark"] .modal-content {
+    background-color: var(--iot-bg-surface-1);
+    border: 1px solid var(--iot-border-accent);
+    color: var(--iot-text-primary);
+    box-shadow: var(--iot-shadow-deep);
+}
+
+body[data-bs-theme="dark"] .modal-header,
+body[data-bs-theme="dark"] .modal-footer {
+    border-color: var(--iot-border-subtle);
+    background-color: rgba(11, 17, 32, 0.6);
+}
+
+body[data-bs-theme="dark"] .form-control,
+body[data-bs-theme="dark"] .form-select {
+    background-color: #09101f;
+    border-color: rgba(148, 163, 184, 0.24);
+    color: var(--iot-text-primary);
+}
+
+body[data-bs-theme="dark"] .form-control:focus,
+body[data-bs-theme="dark"] .form-select:focus {
+    background-color: #0b1426;
+    border-color: var(--iot-accent);
+    color: #ffffff;
+    box-shadow: 0 0 0 0.2rem rgba(56, 189, 248, 0.2);
+}
+
+body[data-bs-theme="dark"] .form-control option,
+body[data-bs-theme="dark"] .form-select option {
+    background-color: #0d1526;
+    color: #e2e8f0;
+}
+
+body[data-bs-theme="dark"] .table {
+    --bs-table-bg: transparent;
+    --bs-table-striped-bg: rgba(148, 163, 184, 0.05);
+    --bs-table-hover-bg: rgba(56, 189, 248, 0.08);
+    --bs-table-border-color: var(--iot-border-subtle);
+    color: var(--iot-text-primary);
+}
+
+/* ApexCharts — Otomatis adaptif saat Dark Mode aktif */
+body[data-bs-theme="dark"] .apexcharts-text,
+body[data-bs-theme="dark"] .apexcharts-xaxis-label,
+body[data-bs-theme="dark"] .apexcharts-yaxis-label,
+body[data-bs-theme="dark"] .apexcharts-title-text {
+    fill: #cbd5e1 !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-legend-text {
+    color: #cbd5e1 !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-gridline,
+body[data-bs-theme="dark"] .apexcharts-xaxis-tick,
+body[data-bs-theme="dark"] .apexcharts-xcrosshairs,
+body[data-bs-theme="dark"] .apexcharts-ycrosshairs {
+    stroke: rgba(148, 163, 184, 0.16) !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-tooltip {
+    background: #0f172a !important;
+    border: 1px solid var(--iot-border-accent) !important;
+    color: #f8fafc !important;
+    box-shadow: 0 10px 25px rgba(2, 6, 23, 0.75) !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-tooltip-title {
+    background: #17253e !important;
+    border-bottom: 1px solid var(--iot-border-subtle) !important;
+    color: #f8fafc !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-menu {
+    background: #0f172a !important;
+    border: 1px solid var(--iot-border-accent) !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-toolbar svg {
+    fill: #94a3b8 !important;
+}
+
+body[data-bs-theme="dark"] .apexcharts-toolbar svg:hover {
+    fill: var(--iot-accent) !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. REUSABLE DASHBOARD SHELL, TOPBAR & SENSOR CARDS (LIGHT & DARK ADAPTIVE)
+   -------------------------------------------------------------------------- */
+.iot-dashboard-shell {
+    border-radius: 18px !important;
+    padding: 1rem !important;
+}
+
+body[data-bs-theme="light"] .iot-dashboard-shell {
+    background-color: #ffffff;
+    border: 1px solid var(--iot-light-border);
+    box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+}
+
+body[data-bs-theme="dark"] .iot-dashboard-shell {
+    background: rgba(10, 17, 32, 0.85) !important;
+    border: 1px solid var(--iot-border-subtle) !important;
+}
+
+.iot-topbar {
+    background: var(--iot-hero-grad);
+    border: 1px solid var(--iot-border-accent);
+    color: #f8fafc;
+    border-radius: 14px !important;
+    box-shadow: 0 10px 24px -12px rgba(2, 6, 23, 0.5);
+}
+
+/* Machine / Sensor Grid & Structured Cards (Adaptif Light & Dark) */
+.iot-sensor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
+    width: 100%;
+    align-items: stretch;
+}
+
+.iot-sensor-card {
+    border-radius: 16px !important;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.iot-sensor-status-bar {
+    height: 4px;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.iot-sensor-status-bar.is-ok {
+    background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+}
+
+.iot-sensor-status-bar.is-ng {
+    background: linear-gradient(90deg, #dc2626 0%, #fb7185 100%);
+}
+
+.iot-sensor-header {
+    padding: 0.9rem 1rem 0.75rem;
+    border-bottom: 1px solid var(--iot-border-subtle);
+}
+
+body[data-bs-theme="light"] .iot-sensor-header {
+    border-bottom-color: var(--iot-light-border);
+}
+
+.iot-sensor-count {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-count {
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+}
+
+body[data-bs-theme="light"] .iot-sensor-count {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.iot-spec-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 0.55rem;
+    min-height: 26px;
+}
+
+.iot-sensor-body {
+    margin: 0.75rem 0.55rem 0.95rem;
+    padding: 0 0.35rem 0.25rem;
+    max-height: 255px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    flex: 1;
+}
+
+.iot-sensor-body::-webkit-scrollbar {
+    width: 5px;
+}
+
+.iot-sensor-body::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.4);
+    border-radius: 999px;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-card {
+    background: linear-gradient(155deg, var(--iot-bg-surface-1) 0%, var(--iot-bg-surface-2) 100%) !important;
+    border: 1px solid var(--iot-border-subtle) !important;
+    color: var(--iot-text-primary);
+}
+
+body[data-bs-theme="dark"] .iot-sensor-card:hover {
+    border-color: var(--iot-border-hover) !important;
+    box-shadow: var(--iot-shadow-card);
+}
+
+body[data-bs-theme="light"] .iot-sensor-card {
+    background: linear-gradient(155deg, #ffffff 0%, #f8fafc 100%) !important;
+    border: 1px solid var(--iot-light-border) !important;
+    color: var(--iot-light-text-primary);
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.1);
+}
+
+body[data-bs-theme="light"] .iot-sensor-card:hover {
+    border-color: rgba(14, 165, 233, 0.45) !important;
+    box-shadow: var(--iot-light-shadow);
+}
+
+.iot-sensor-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    letter-spacing: 0.45px;
+    text-transform: uppercase;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-title {
+    color: var(--iot-text-strong);
+}
+
+body[data-bs-theme="light"] .iot-sensor-title {
+    color: var(--iot-light-text-strong);
+}
+
+.iot-sensor-item {
+    border-radius: 11px;
+    padding: 0.68rem 0.8rem;
+    border-left: 3px solid transparent;
+}
+
+.iot-sensor-item.is-ok {
+    border-left-color: #10b981;
+}
+
+.iot-sensor-item.is-ng {
+    border-left-color: #ef4444;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-item {
+    background: rgba(6, 11, 22, 0.52);
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+    border-right: 1px solid rgba(148, 163, 184, 0.1);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+body[data-bs-theme="light"] .iot-sensor-item {
+    background: #f1f5f9;
+    border-top: 1px solid rgba(15, 23, 42, 0.06);
+    border-right: 1px solid rgba(15, 23, 42, 0.06);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.iot-sensor-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.2px;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-value {
+    color: #f8fafc;
+}
+
+body[data-bs-theme="light"] .iot-sensor-value {
+    color: #0f172a;
+}
+
+.iot-sensor-unit {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.12rem 0.42rem;
+    border-radius: 5px;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-unit {
+    background: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+}
+
+body[data-bs-theme="light"] .iot-sensor-unit {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.iot-sensor-meta {
+    font-size: 0.74rem;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-meta {
+    color: #94a3b8;
+}
+
+body[data-bs-theme="light"] .iot-sensor-meta {
+    color: #475569;
+}
+
+.iot-sensor-strong {
+    font-weight: 700;
+}
+
+body[data-bs-theme="dark"] .iot-sensor-strong {
+    color: #e2e8f0;
+}
+
+body[data-bs-theme="light"] .iot-sensor-strong {
+    color: #0f172a;
+}
+
+.iot-badge-limit {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.25rem 0.5rem;
+    border-radius: 6px;
+}
+
+body[data-bs-theme="dark"] .iot-badge-limit {
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+body[data-bs-theme="light"] .iot-badge-limit {
+    background: rgba(2, 132, 199, 0.1);
+    color: #0369a1;
+    border: 1px solid rgba(2, 132, 199, 0.22);
+}
+
+.iot-badge-status {
+    font-size: 0.68rem;
+    letter-spacing: 0.4px;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.iot-badge-status.bg-success {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+    color: #10b981 !important;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.iot-badge-status.bg-danger {
+    background-color: rgba(239, 68, 68, 0.16) !important;
+    color: #f87171 !important;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+body[data-bs-theme="light"] .iot-badge-status.bg-success {
+    color: #047857 !important;
+}
+
+body[data-bs-theme="light"] .iot-badge-status.bg-danger {
+    color: #dc2626 !important;
+}
+
+.iot-progress-bg {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+body[data-bs-theme="dark"] .iot-progress-bg {
+    background-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+body[data-bs-theme="light"] .iot-progress-bg {
+    background-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+.iot-progress-bg .bg-success {
+    background: linear-gradient(90deg, #059669, #10b981) !important;
+}
+
+.iot-progress-bg .bg-warning {
+    background: linear-gradient(90deg, #d97706, #fbbf24) !important;
+}
+
+.iot-progress-bg .bg-danger {
+    background: linear-gradient(90deg, #dc2626, #f43f5e) !important;
+}
+
+/* Modal Actual Value / Timer Sub-Cards */
+.iot-actual-box {
+    border-radius: 14px;
+    padding: 1rem;
+    height: 100%;
+}
+
+body[data-bs-theme="dark"] .iot-actual-box {
+    background: var(--iot-bg-surface-2);
+    border: 1px solid var(--iot-border-subtle);
+    color: var(--iot-text-primary);
+}
+
+body[data-bs-theme="light"] .iot-actual-box {
+    background: #ffffff;
+    border: 1px solid var(--iot-light-border);
+    color: var(--iot-light-text-primary);
+}
+
+.iot-actual-icon {
+    width: 60px;
+    height: 80px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+body[data-bs-theme="dark"] .iot-actual-icon {
+    background: rgba(6, 11, 22, 0.55);
+    border: 1px solid var(--iot-border-subtle);
+    color: #38bdf8;
+}
+
+body[data-bs-theme="light"] .iot-actual-icon {
+    background: #f1f5f9;
+    color: #0284c7;
+}
+
+/* --------------------------------------------------------------------------
+   9. DIGITAL SCADA / HMI MODAL COCKPIT (.iot-hmi-modal)
+   Reusable di modal detail mesin (adaptif Light & Dark Mode)
+   -------------------------------------------------------------------------- */
+.iot-hmi-modal .modal-content {
+    border-radius: 20px !important;
+    overflow: hidden;
+}
+
+body[data-bs-theme="dark"] .iot-hmi-modal .modal-content {
+    background:
+        radial-gradient(circle at 0% 0%, rgba(37, 99, 235, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 100% 100%, rgba(6, 182, 212, 0.1) 0%, transparent 42%),
+        #070d1b !important;
+    border: 1px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(56, 189, 248, 0.08) !important;
+}
+
+body[data-bs-theme="light"] .iot-hmi-modal .modal-content {
+    background: #f1f5f9 !important;
+    border: 1px solid rgba(15, 23, 42, 0.12) !important;
+}
+
+.iot-hmi-header {
+    padding: 0.9rem 1.35rem !important;
+    position: relative;
+}
+
+body[data-bs-theme="dark"] .iot-hmi-header {
+    background: linear-gradient(90deg, #0b1326 0%, #0f1e38 55%, #0a1829 100%) !important;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.24) !important;
+}
+
+body[data-bs-theme="light"] .iot-hmi-header {
+    background: #ffffff !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.1) !important;
+}
+
+.iot-hmi-title {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.iot-hmi-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    padding: 0.24rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+}
+
+body[data-bs-theme="light"] .iot-hmi-live-badge {
+    color: #047857;
+}
+
+.iot-hmi-tabs {
+    padding: 4px;
+    border-radius: 12px;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+body[data-bs-theme="dark"] .iot-hmi-tabs {
+    background: rgba(6, 11, 22, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+body[data-bs-theme="light"] .iot-hmi-tabs {
+    background: #e2e8f0;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.iot-hmi-tabs .btn {
+    border-radius: 8px !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 0.35rem 0.8rem;
+}
+
+/* Digital Telemetry Panel */
+.iot-hmi-panel {
+    border-radius: 16px !important;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+body[data-bs-theme="dark"] .iot-hmi-panel {
+    background: linear-gradient(160deg, #0b1324 0%, #101d35 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.18) !important;
+    box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.08), 0 12px 28px -12px rgba(0, 0, 0, 0.75) !important;
+}
+
+body[data-bs-theme="light"] .iot-hmi-panel {
+    background: #ffffff !important;
+    border: 1px solid var(--iot-light-border) !important;
+    box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.12) !important;
+}
+
+.iot-hmi-panel-header {
+    padding: 0.7rem 1rem !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+body[data-bs-theme="dark"] .iot-hmi-panel-header {
+    background: rgba(6, 11, 22, 0.65) !important;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.16) !important;
+}
+
+body[data-bs-theme="light"] .iot-hmi-panel-header {
+    background: #f8fafc !important;
+    border-bottom: 1px solid var(--iot-light-border) !important;
+}
+
+.iot-hmi-panel-title {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.iot-hmi-panel-tag {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    padding: 0.16rem 0.5rem;
+    border-radius: 5px;
+    text-transform: uppercase;
+}
+
+body[data-bs-theme="dark"] .iot-hmi-panel-tag {
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.24);
+}
+
+body[data-bs-theme="light"] .iot-hmi-panel-tag {
+    background: rgba(2, 132, 199, 0.1);
+    color: #0369a1;
+    border: 1px solid rgba(2, 132, 199, 0.2);
+}
+
+/* Digital Twin HUD Image Frame */
+.iot-hmi-frame {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #060b16;
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    height: 100%;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.iot-hmi-corner {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-color: #38bdf8;
+    border-style: solid;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.iot-hmi-corner.tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; border-radius: 3px 0 0 0; }
+.iot-hmi-corner.tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; border-radius: 0 3px 0 0; }
+.iot-hmi-corner.bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+.iot-hmi-corner.br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; }
+
+.iot-hmi-scanline {
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+        0deg,
+        rgba(56, 189, 248, 0.03) 0px,
+        rgba(56, 189, 248, 0.03) 1px,
+        transparent 1px,
+        transparent 4px
+    );
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Digital PLC / LED Controller Instrument Card */
+.iot-digital-card {
+    border-radius: 14px;
+    padding: 0.9rem;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.75rem;
+    position: relative;
+    overflow: hidden;
+}
+
+body[data-bs-theme="dark"] .iot-digital-card {
+    background: linear-gradient(155deg, #091020 0%, #0f1b31 100%);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+body[data-bs-theme="light"] .iot-digital-card {
+    background: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.iot-digital-ch {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+body[data-bs-theme="dark"] .iot-digital-ch {
+    color: #94a3b8;
+}
+
+body[data-bs-theme="light"] .iot-digital-ch {
+    color: #475569;
+}
+
+/* Recessed OLED Digital Screen (tetap gelap bernuansa instrumen PLC di light maupun dark mode!) */
+.iot-digital-screen {
+    background: linear-gradient(180deg, #040812 0%, #071020 100%);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    box-shadow: inset 0 3px 12px rgba(0, 0, 0, 0.75);
+    position: relative;
+}
+
+.iot-digital-row-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.iot-digital-pv {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 2.15rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: #fb923c;
+    text-shadow: 0 0 18px rgba(251, 146, 60, 0.45);
+}
+
+.iot-digital-pv.is-ok {
+    color: #38bdf8;
+    text-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+}
+
+.iot-digital-pv.is-ng {
+    color: #fb7185;
+    text-shadow: 0 0 18px rgba(251, 113, 133, 0.55);
+}
+
+.iot-digital-timer-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: #22d3ee;
+    text-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+}
+
+.iot-digital-unit {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-left: 0.35rem;
+}
+
+.iot-digital-sv {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #34d399;
+    text-shadow: 0 0 10px rgba(52, 211, 153, 0.3);
+}
+
+.iot-digital-gauge {
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.16);
+    overflow: hidden;
+    margin-top: 0.5rem;
+}
+
+.iot-digital-gauge-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+}
+
+.iot-digital-gauge-fill.is-ok {
+    background: linear-gradient(90deg, #0ea5e9 0%, #34d399 100%);
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.5);
+}
+
+.iot-digital-gauge-fill.is-ng {
+    background: linear-gradient(90deg, #f97316 0%, #ef4444 100%);
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
+}
+
+.iot-digital-status {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
+.iot-digital-status.is-ok {
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #34d399;
+    box-shadow: 0 0 14px -4px rgba(16, 185, 129, 0.45);
+}
+
+.iot-digital-status.is-ng {
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    color: #fca5a5;
+    box-shadow: 0 0 16px -4px rgba(239, 68, 68, 0.55);
+}
+
+body[data-bs-theme="light"] .iot-digital-status.is-ok {
+    color: #047857;
+}
+
+body[data-bs-theme="light"] .iot-digital-status.is-ng {
+    color: #dc2626;
+}
+
+
+/* ==========================================================================
+   10. QCO PROJECT GLOBAL DARK MODE POLISH (MATCHES DASHBOARD "/")
+   ========================================================================== */
+
+body[data-bs-theme="dark"] .app-content-header h1,
+body[data-bs-theme="dark"] .app-content-header h2,
+body[data-bs-theme="dark"] .app-content-header h3,
+body[data-bs-theme="dark"] .app-content-header h4,
+body[data-bs-theme="dark"] .app-main h4,
+body[data-bs-theme="dark"] .app-main h5,
+body[data-bs-theme="dark"] .app-main h6 {
+    color: var(--iot-text-strong);
+}
+
+body[data-bs-theme="dark"] .app-main .text-muted,
+body[data-bs-theme="dark"] .modal-content .text-muted {
+    color: var(--iot-text-muted) !important;
+}
+
+body[data-bs-theme="dark"] .app-main .text-secondary,
+body[data-bs-theme="dark"] .modal-content .text-secondary {
+    color: var(--iot-text-secondary) !important;
+}
+
+body[data-bs-theme="dark"] code {
+    color: var(--iot-accent-soft);
+    background-color: rgba(56, 189, 248, 0.1);
+    padding: 0.1rem 0.35rem;
+    border-radius: 5px;
+}
+
+body[data-bs-theme="dark"] .card:not(.iot-hero-card):not(.iot-module-card):not(.iot-kpi-card) {
+    border-radius: var(--iot-radius-card);
+}
+
+body[data-bs-theme="dark"] .card.card-primary.card-outline {
+    border-top: 3px solid var(--iot-accent) !important;
+}
+
+body[data-bs-theme="dark"] .card > .card-header.bg-primary {
+    background: linear-gradient(120deg, #102446 0%, #0d2b45 100%) !important;
+    border-bottom: 1px solid var(--iot-border-accent) !important;
+}
+
+body[data-bs-theme="dark"] .card > .card-footer,
+body[data-bs-theme="dark"] .card > .card-footer.bg-white {
+    background-color: rgba(11, 17, 32, 0.72) !important;
+    border-top: 1px solid var(--iot-border-subtle) !important;
+    color: var(--iot-text-secondary) !important;
+}
+
+body[data-bs-theme="dark"] .app-main .bg-white,
+body[data-bs-theme="dark"] .modal-content .bg-white {
+    background-color: var(--iot-bg-surface-1) !important;
+    color: var(--iot-text-primary) !important;
+}
+
+body[data-bs-theme="dark"] .app-main .bg-light,
+body[data-bs-theme="dark"] .modal-content .bg-light {
+    background-color: var(--iot-bg-surface-2) !important;
+    color: var(--iot-text-secondary) !important;
+}
+
+body[data-bs-theme="dark"] .app-main .text-dark:not(.badge),
+body[data-bs-theme="dark"] .modal-content .text-dark:not(.badge),
+body[data-bs-theme="dark"] .badge.bg-light.text-dark {
+    color: var(--iot-text-strong) !important;
+}
+
+body[data-bs-theme="dark"] .app-main .border,
+body[data-bs-theme="dark"] .modal-content .border,
+body[data-bs-theme="dark"] .app-main .border-bottom,
+body[data-bs-theme="dark"] .app-main .border-top {
+    border-color: var(--iot-border-subtle) !important;
+}
+
+/* Tables & Headers */
+body[data-bs-theme="dark"] .table thead th,
+body[data-bs-theme="dark"] .table .thead-dark th,
+body[data-bs-theme="dark"] .table-light,
+body[data-bs-theme="dark"] .table-light th,
+body[data-bs-theme="dark"] .table-light td {
+    --bs-table-bg: #132036;
+    --bs-table-color: #e2e8f0;
+    background-color: #132036 !important;
+    color: #e2e8f0 !important;
+    border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+body[data-bs-theme="dark"] .table-bordered > :not(caption) > * > * {
+    border-color: rgba(148, 163, 184, 0.16);
+}
+
+/* Dropdowns, Pagination, List Groups, Input Groups, Buttons */
+body[data-bs-theme="dark"] .dropdown-menu {
+    background-color: var(--iot-bg-surface-1);
+    border: 1px solid var(--iot-border-accent);
+    color: var(--iot-text-primary);
+    box-shadow: var(--iot-shadow-deep);
+}
+
+body[data-bs-theme="dark"] .dropdown-item {
+    color: var(--iot-text-secondary);
+}
+
+body[data-bs-theme="dark"] .dropdown-item:hover,
+body[data-bs-theme="dark"] .dropdown-item:focus {
+    background-color: rgba(56, 189, 248, 0.12);
+    color: var(--iot-text-strong);
+}
+
+body[data-bs-theme="dark"] .pagination .page-link {
+    background-color: var(--iot-bg-surface-1);
+    border-color: var(--iot-border-subtle);
+    color: var(--iot-text-secondary);
+}
+
+body[data-bs-theme="dark"] .pagination .page-item.active .page-link {
+    background-color: var(--iot-primary);
+    border-color: var(--iot-primary);
+    color: #ffffff;
+}
+
+body[data-bs-theme="dark"] .pagination .page-item.disabled .page-link {
+    background-color: #09101f;
+    color: var(--iot-text-dim);
+}
+
+body[data-bs-theme="dark"] .list-group-item {
+    background-color: var(--iot-bg-surface-1);
+    border-color: var(--iot-border-subtle);
+    color: var(--iot-text-primary);
+}
+
+body[data-bs-theme="dark"] .input-group-text {
+    background-color: var(--iot-bg-surface-2);
+    border-color: rgba(148, 163, 184, 0.24);
+    color: var(--iot-text-secondary);
+}
+
+body[data-bs-theme="dark"] .progress {
+    background-color: rgba(148, 163, 184, 0.16);
+}
+
+body[data-bs-theme="dark"] .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+body[data-bs-theme="dark"] .alert-success {
+    background-color: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #a7f3d0;
+}
+
+body[data-bs-theme="dark"] .alert-danger {
+    background-color: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fecaca;
+}
+
+body[data-bs-theme="dark"] .alert-warning {
+    background-color: rgba(245, 158, 11, 0.14);
+    border-color: rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+}
+
+body[data-bs-theme="dark"] .alert-info {
+    background-color: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #bae6fd;
+}
+
+/* Tailwind Guest / Auth Views Dark Polish */
+body[data-bs-theme="dark"] .text-gray-600,
+body[data-bs-theme="dark"] .text-gray-700 {
+    color: var(--iot-text-secondary) !important;
+}
+
+body[data-bs-theme="dark"] .hover\:text-gray-900:hover {
+    color: var(--iot-accent) !important;
+}
+
+body[data-bs-theme="dark"] input.border-gray-300,
+body[data-bs-theme="dark"] select.border-gray-300 {
+    background-color: #09101f !important;
+    border-color: rgba(148, 163, 184, 0.26) !important;
+    color: var(--iot-text-strong) !important;
+    padding: 0.5rem 0.75rem;
+}
+
+body[data-bs-theme="dark"] button.bg-gray-800 {
+    background-color: var(--iot-primary) !important;
+}
+
+body[data-bs-theme="dark"] button.bg-gray-800:hover {
+    background-color: #1d4ed8 !important;
+}
+
+/* QCO Toolbar Month Badge & Master-Detail Calendar (Light + Dark Adaptive) */
+.qco-month-badge {
+    background-color: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    color: #0f172a;
+    opacity: 1 !important;
+}
+
+body[data-bs-theme="dark"] .qco-month-badge {
+    background-color: var(--iot-bg-surface-2) !important;
+    border: 1px solid var(--iot-border-accent) !important;
+    color: var(--iot-text-strong) !important;
+}
+
+.qco-cal-shell,
+.qco-agenda-panel {
+    background-color: #f8fafc;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    padding: 1rem;
+}
+
+body[data-bs-theme="dark"] .qco-cal-shell,
+body[data-bs-theme="dark"] .qco-agenda-panel {
+    background: linear-gradient(180deg, rgba(13, 21, 38, 0.96) 0%, rgba(9, 15, 29, 0.98) 100%);
+    border: 1px solid var(--iot-border-subtle);
+}
+
+.qco-cal-weekdays,
+.qco-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.qco-cal-weekday {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #64748b;
+    padding: 0.25rem 0;
+}
+
+.qco-cal-weekday.is-sunday {
+    color: #ef4444;
+}
+
+body[data-bs-theme="dark"] .qco-cal-weekday {
+    color: var(--iot-text-muted);
+}
+
+body[data-bs-theme="dark"] .qco-cal-weekday.is-sunday {
+    color: #f87171;
+}
+
+.qco-cal-day {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    min-height: 54px;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.qco-cal-day:hover {
+    background-color: rgba(59, 130, 246, 0.08);
+    border-color: rgba(59, 130, 246, 0.25);
+}
+
+body[data-bs-theme="dark"] .qco-cal-day:hover {
+    background-color: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.3);
+}
+
+.qco-cal-day.is-other-month {
+    opacity: 0.32;
+}
+
+.qco-cal-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+body[data-bs-theme="dark"] .qco-cal-num {
+    color: var(--iot-text-primary);
+}
+
+.qco-cal-day.is-sunday .qco-cal-num {
+    color: #dc2626;
+}
+
+body[data-bs-theme="dark"] .qco-cal-day.is-sunday .qco-cal-num {
+    color: #f87171;
+}
+
+/* Hari Ini */
+.qco-cal-day.is-today .qco-cal-num {
+    background-color: #0f172a;
+    color: #ffffff !important;
+    font-weight: 800;
+}
+
+body[data-bs-theme="dark"] .qco-cal-day.is-today .qco-cal-num {
+    background-color: #f8fafc;
+    color: #090e1c !important;
+    box-shadow: 0 0 12px rgba(248, 250, 252, 0.35);
+}
+
+/* Tanggal Terpilih */
+.qco-cal-day.is-selected {
+    background-color: rgba(37, 99, 235, 0.1);
+    border: 1.5px solid #2563eb;
+}
+
+body[data-bs-theme="dark"] .qco-cal-day.is-selected {
+    background-color: rgba(56, 189, 248, 0.14);
+    border: 1.5px solid var(--iot-accent);
+    box-shadow: 0 0 16px -6px rgba(56, 189, 248, 0.55);
+}
+
+/* Indikator Garis/Bar Status di Bawah Angka */
+.qco-cal-bars {
+    width: 100%;
+    min-height: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    flex-wrap: wrap;
+    padding: 0 2px;
+}
+
+.qco-cal-bar {
+    display: inline-block;
+    width: 14px;
+    height: 3.5px;
+    border-radius: 999px;
+}
+
+.qco-cal-bar.is-done {
+    background-color: #10b981;
+}
+
+.qco-cal-bar.is-progress {
+    background-color: #f59e0b;
+}
+
+.qco-cal-bar.is-pending {
+    background-color: #ef4444;
+}
+
+.qco-cal-bar.is-cancel {
+    background-color: #64748b;
+}
+
+.qco-cal-more {
+    font-size: 0.62rem;
+    line-height: 1;
+    font-weight: 700;
+    color: var(--iot-accent);
+}
+
+.qco-cal-legend {
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+    color: #64748b;
+}
+
+body[data-bs-theme="dark"] .qco-cal-legend {
+    color: var(--iot-text-muted);
+}
+
+.qco-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.74rem;
+}
+
+.qco-legend-item .qco-cal-bar {
+    width: 12px;
+    height: 4px;
+}
+
+/* Panel Detail Agenda di Sebelah Kalender */
+.qco-agenda-header {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.qco-agenda-daynum {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+body[data-bs-theme="dark"] .qco-agenda-daynum {
+    color: var(--iot-text-strong);
+}
+
+.qco-agenda-weekday {
+    font-size: 0.88rem;
+    letter-spacing: 0.6px;
+    color: #2563eb;
+}
+
+body[data-bs-theme="dark"] .qco-agenda-weekday {
+    color: var(--iot-accent);
+}
+
+.qco-agenda-count {
+    background-color: rgba(37, 99, 235, 0.12);
+    color: #1d4ed8;
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    padding: 0.4rem 0.75rem;
+}
+
+body[data-bs-theme="dark"] .qco-agenda-count {
+    background-color: rgba(56, 189, 248, 0.14);
+    color: var(--iot-accent-soft);
+    border: 1px solid var(--iot-border-accent);
+}
+
+.qco-agenda-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    max-height: 410px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.qco-agenda-item {
+    position: relative;
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-left-width: 4px;
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.qco-agenda-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.25);
+}
+
+body[data-bs-theme="dark"] .qco-agenda-item {
+    background-color: var(--iot-bg-surface-2);
+    border-color: var(--iot-border-subtle);
+}
+
+body[data-bs-theme="dark"] .qco-agenda-item:hover {
+    border-color: var(--iot-border-hover);
+    background-color: #182844;
+    box-shadow: 0 10px 22px -12px rgba(2, 6, 23, 0.85);
+}
+
+.qco-agenda-item.is-done {
+    border-left-color: #10b981;
+}
+
+.qco-agenda-item.is-progress {
+    border-left-color: #f59e0b;
+}
+
+.qco-agenda-item.is-pending {
+    border-left-color: #ef4444;
+}
+
+.qco-agenda-item.is-cancel {
+    border-left-color: #64748b;
+    opacity: 0.8;
+}
+
+.qco-agenda-model {
+    font-size: 0.98rem;
+    color: #0f172a;
+}
+
+body[data-bs-theme="dark"] .qco-agenda-model {
+    color: var(--iot-text-strong);
+}
+
+.qco-meta-chip {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    background-color: rgba(148, 163, 184, 0.14);
+    color: #64748b;
+}
+
+body[data-bs-theme="dark"] .qco-meta-chip {
+    color: var(--iot-text-secondary);
+}
+
+.qco-cal-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.qco-cal-count-pill {
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0.22rem 0.48rem;
+    border-radius: 999px;
+    background-color: rgba(37, 99, 235, 0.12);
+    color: #1d4ed8;
+    border: 1px solid rgba(37, 99, 235, 0.22);
+    white-space: nowrap;
+}
+
+body[data-bs-theme="dark"] .qco-cal-count-pill {
+    background-color: rgba(56, 189, 248, 0.14);
+    color: var(--iot-accent-soft);
+    border-color: rgba(56, 189, 248, 0.28);
+}
+
+@media (min-width: 992px) {
+    .qco-cal-weekdays,
+    .qco-cal-grid {
+        gap: 8px;
+    }
+
+    .qco-cal-weekday {
+        font-size: 0.8rem;
+        padding: 0.45rem 0;
+    }
+
+    .qco-cal-day {
+        min-height: 86px;
+        padding: 10px 9px;
+        border-radius: 14px;
+        border-color: rgba(15, 23, 42, 0.08);
+        background-color: rgba(255, 255, 255, 0.65);
+        align-items: stretch;
+    }
+
+    body[data-bs-theme="dark"] .qco-cal-day {
+        border-color: rgba(148, 163, 184, 0.12);
+        background-color: rgba(15, 23, 42, 0.42);
+    }
+
+    body[data-bs-theme="dark"] .qco-cal-day.has-events {
+        background-color: rgba(19, 32, 54, 0.72);
+        border-color: rgba(148, 163, 184, 0.2);
+    }
+
+    .qco-cal-top {
+        justify-content: space-between;
+    }
+
+    .qco-cal-num {
+        width: 32px;
+        height: 32px;
+        font-size: 0.95rem;
+    }
+
+    .qco-cal-bars {
+        justify-content: flex-start;
+        gap: 4px;
+        min-height: 10px;
+        padding: 0;
+    }
+
+    .qco-cal-bar {
+        width: 22px;
+        height: 4.5px;
+    }
+
+    .qco-agenda-list {
+        max-height: 525px;
+    }
+}
+
+@media (min-width: 1400px) {
+    .qco-cal-day {
+        min-height: 98px;
+        padding: 11px 10px;
+    }
+
+    .qco-agenda-list {
+        max-height: 585px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .qco-cal-shell,
+    .qco-agenda-panel {
+        padding: 0.75rem;
+    }
+
+    .qco-cal-day {
+        min-height: 46px;
+        padding: 4px 2px;
+        border-radius: 10px;
+    }
+
+    .qco-cal-bar {
+        width: 10px;
+        height: 3px;
+    }
+
+    .qco-agenda-list {
+        max-height: none;
+    }
+}
+
+/* QCO Chain Row Highlights Dark Mode */
+body[data-bs-theme="dark"] .qco-row.is-focused td {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    border-top-color: #60a5fa !important;
+    border-bottom-color: #60a5fa !important;
+}
+
+body[data-bs-theme="dark"] .qco-row.is-related td {
+    background-color: rgba(96, 165, 250, 0.08) !important;
+}
+
+body[data-bs-theme="dark"] tbody.has-selection .qco-row:not(.is-focused):not(.is-related) td {
+    opacity: 0.45;
+}
+
+/* QCO Validation Options & Nav Tabs Dark Mode */
+body[data-bs-theme="dark"] .validation-option {
+    background-color: #132036 !important;
+    border-color: rgba(148, 163, 184, 0.28) !important;
+    color: #e2e8f0 !important;
+}
+
+body[data-bs-theme="dark"] .validation-option:hover {
+    border-color: var(--iot-accent) !important;
+    background-color: rgba(56, 189, 248, 0.12) !important;
+}
+
+body[data-bs-theme="dark"] .nav-tabs {
+    border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+
+body[data-bs-theme="dark"] .nav-tabs .nav-link {
+    color: var(--iot-text-muted);
+}
+
+body[data-bs-theme="dark"] .nav-tabs .nav-link.active {
+    background-color: var(--iot-bg-surface-1);
+    color: var(--iot-text-strong);
+    border-color: rgba(148, 163, 184, 0.22) rgba(148, 163, 184, 0.22) var(--iot-bg-surface-1);
+}
+
+
+/* Fix Tailwind .collapse { visibility: collapse } overriding Bootstrap .collapse.show */
+.collapse:not(.show) {
+    display: none;
+}
+
+.collapse.show {
+    visibility: visible !important;
+}
+
+/* Fix AdminLTE clearfix ::after becoming a 3rd flex item in .card-header.d-flex */
+.card-header.d-flex::after {
+    content: none !important;
+    display: none !important;
+}
+
+/* Pastikan inline Bootstrap .alert selalu mengikuti alur layout normal */
+.app-main .alert {
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: auto;
+}

@@ -79,8 +79,263 @@ class qcoDashboardController extends Controller
 
         $cell = cell_info::get();
         $planMaster = PlanMaster::whereBetween('stitching_start_date', [$start, $end])->get();
+        $reporting = $this->buildReportingData($qcoList, $list, $currentMonth);
 
-        return view('qco.index', compact('qcoList', 'currentMonth', 'cell', 'list', 'planMaster'));
+        return view('qco.index', compact('qcoList', 'currentMonth', 'cell', 'list', 'planMaster', 'reporting'));
+    }
+
+    /**
+     * Build 4 QCO Reporting KPIs based on filtered QCO data and actual timestamps.
+     */
+    private function buildReportingData($qcoList, $list, string $currentMonth): array
+    {
+        $today = Carbon::today();
+        $activeQcos = $qcoList->filter(fn ($q) => $q->status !== 'CANCEL')->values();
+
+        // ------------------------------------------------------------------
+        // KPI 1 & KPI 2: Department Preparation Completion & Timeliness (<= H-3)
+        // ------------------------------------------------------------------
+        $deptReports = [];
+        $totalAllReqItems = 0;
+        $totalAllCompItems = 0;
+        $totalAllEvaluated = 0;
+        $totalAllOnTime = 0;
+
+        foreach ($list->groupBy('department_id') as $deptId => $deptItems) {
+            $deptName = $deptItems->first()?->department?->nama ?? ('DEPT ' . $deptId);
+            $deptListIds = $deptItems->pluck('id')->values();
+            $requiredPerQco = $deptListIds->count();
+
+            $totalReqItems = 0;
+            $totalCompItems = 0;
+            $assignedQcos = 0;
+            $completedQcos = 0;
+
+            $onTime = 0;
+            $lateSubmitted = 0;
+            $overdueIncomplete = 0;
+            $pendingOnTrack = 0;
+            $leadDaysList = [];
+
+            foreach ($activeQcos as $qco) {
+                if ($qco->stage === 'Mass Production' && $deptName === 'DEVELOPMENT') {
+                    continue;
+                }
+                if ($qco->stage !== 'Mass Production' && $deptName === 'PE') {
+                    continue;
+                }
+                if ($requiredPerQco === 0) {
+                    continue;
+                }
+
+                $assignedQcos++;
+                $totalReqItems += $requiredPerQco;
+
+                $matchedPreps = $qco->preparations->filter(fn ($p) => $deptListIds->contains($p->id_list));
+                $compItems = $matchedPreps->unique('id_list')->count();
+                $totalCompItems += $compItems;
+
+                $coDay = Carbon::parse($qco->change_over_date)->startOfDay();
+                $deadlineH3 = $coDay->copy()->subDays(3);
+
+                if ($compItems >= $requiredPerQco) {
+                    $completedQcos++;
+
+                    // Use file updated_at when files exist (immune to Production validation overwriting preparation.updated_at)
+                    $timestamps = $matchedPreps->map(function ($prep) {
+                        $fileMax = $prep->preparation_file->max('updated_at');
+                        return $fileMax ?: ($prep->created_at ?: $prep->updated_at);
+                    })->filter();
+
+                    $deptSubmittedAt = $timestamps->max();
+                    if ($deptSubmittedAt) {
+                        $submittedDay = Carbon::parse($deptSubmittedAt)->startOfDay();
+                        $leadDays = $submittedDay->diffInDays($coDay, false);
+                        $leadDaysList[] = $leadDays;
+
+                        if ($leadDays >= 3) {
+                            $onTime++;
+                        } else {
+                            $lateSubmitted++;
+                        }
+                    } else {
+                        $pendingOnTrack++;
+                    }
+                } else {
+                    if ($today->gt($deadlineH3)) {
+                        $overdueIncomplete++;
+                    } else {
+                        $pendingOnTrack++;
+                    }
+                }
+            }
+
+            if ($assignedQcos === 0) {
+                continue;
+            }
+
+            $evaluated = $onTime + $lateSubmitted + $overdueIncomplete;
+            $completionPct = $totalReqItems > 0 ? round(($totalCompItems / $totalReqItems) * 100, 1) : 0;
+            $ontimePct = $evaluated > 0 ? round(($onTime / $evaluated) * 100, 1) : 0;
+            $avgLead = count($leadDaysList) > 0 ? round(array_sum($leadDaysList) / count($leadDaysList), 1) : null;
+
+            $totalAllReqItems += $totalReqItems;
+            $totalAllCompItems += $totalCompItems;
+            $totalAllEvaluated += $evaluated;
+            $totalAllOnTime += $onTime;
+
+            $deptReports[] = [
+                'name' => $deptName,
+                'total_items' => $totalReqItems,
+                'completed_items' => $totalCompItems,
+                'completion_pct' => $completionPct,
+                'assigned_qcos' => $assignedQcos,
+                'completed_qcos' => $completedQcos,
+                'on_time' => $onTime,
+                'late_submitted' => $lateSubmitted,
+                'overdue_incomplete' => $overdueIncomplete,
+                'total_late' => $lateSubmitted + $overdueIncomplete,
+                'pending' => $pendingOnTrack,
+                'evaluated' => $evaluated,
+                'ontime_pct' => $ontimePct,
+                'avg_lead_days' => $avgLead,
+            ];
+        }
+
+        // ------------------------------------------------------------------
+        // KPI 3: Planner Initiation (Target >= H-7, Late <= H-3, Alert <= H-2)
+        // ------------------------------------------------------------------
+        $idealCount = 0;
+        $acceptableCount = 0;
+        $alertCount = 0;
+        $plannerLeadList = [];
+        $plannerAlerts = [];
+
+        foreach ($activeQcos as $qco) {
+            $createdAt = Carbon::parse($qco->created_at);
+            $createdDay = $createdAt->copy()->startOfDay();
+            $coDay = Carbon::parse($qco->change_over_date)->startOfDay();
+            $leadDays = $createdDay->diffInDays($coDay, false);
+            $plannerLeadList[] = $leadDays;
+
+            if ($leadDays >= 7) {
+                $idealCount++;
+            } elseif ($leadDays >= 3) {
+                $acceptableCount++;
+            } else {
+                $alertCount++;
+                $plannerAlerts[] = [
+                    'id' => $qco->id,
+                    'model' => $qco->model ?? '-',
+                    'cell' => $qco->cell_info->area ?? ('Cell ' . $qco->cell),
+                    'stage' => $qco->stage ?? '-',
+                    'status_plan' => strtoupper((string) ($qco->status_plan ?? 'plan')),
+                    'change_over_date' => $coDay->format('Y-m-d'),
+                    'created_at' => $createdAt->format('Y-m-d H:i'),
+                    'lead_days' => $leadDays,
+                    'lead_label' => $leadDays >= 0 ? 'H-' . $leadDays : 'H+' . abs($leadDays),
+                    'planner' => $qco->user->name ?? $qco->nik,
+                ];
+            }
+        }
+
+        usort($plannerAlerts, fn ($a, $b) => $a['lead_days'] <=> $b['lead_days']);
+        $plannerTotal = $activeQcos->count();
+
+        // ------------------------------------------------------------------
+        // KPI 4: Production Actual Change Over Input (qco___status.updated_at)
+        // ------------------------------------------------------------------
+        $onTimeH0 = 0;
+        $withinH1 = 0;
+        $lateInput = 0;
+        $missingDue = 0;
+        $upcoming = 0;
+        $matchPlan = 0;
+        $shiftedPlan = 0;
+        $prodDelays = [];
+        $pendingActualList = [];
+
+        foreach ($activeQcos as $qco) {
+            $coDay = Carbon::parse($qco->change_over_date)->startOfDay();
+            $actCo = $qco->qco_status?->actual_change_over;
+            $actUpdatedAt = $qco->qco_status?->updated_at;
+
+            if (!empty($actCo)) {
+                $actDay = Carbon::parse($actCo)->startOfDay();
+                $updatedDay = $actUpdatedAt ? Carbon::parse($actUpdatedAt)->startOfDay() : $actDay;
+                $delayDays = $actDay->diffInDays($updatedDay, false);
+                $prodDelays[] = $delayDays;
+
+                if ($delayDays <= 0) {
+                    $onTimeH0++;
+                } elseif ($delayDays === 1) {
+                    $withinH1++;
+                } else {
+                    $lateInput++;
+                }
+
+                if ($actDay->equalTo($coDay)) {
+                    $matchPlan++;
+                } else {
+                    $shiftedPlan++;
+                }
+            } else {
+                if ($coDay->lte($today)) {
+                    $missingDue++;
+                    $pendingActualList[] = [
+                        'id' => $qco->id,
+                        'model' => $qco->model ?? '-',
+                        'cell' => $qco->cell_info->area ?? ('Cell ' . $qco->cell),
+                        'change_over_date' => $coDay->format('Y-m-d'),
+                        'days_overdue' => $coDay->diffInDays($today),
+                        'status' => $qco->status ?? 'NOT YET',
+                    ];
+                } else {
+                    $upcoming++;
+                }
+            }
+        }
+
+        usort($pendingActualList, fn ($a, $b) => $b['days_overdue'] <=> $a['days_overdue']);
+        $prodInputted = $onTimeH0 + $withinH1 + $lateInput;
+        $prodDueTotal = $prodInputted + $missingDue;
+
+        return [
+            'summary' => [
+                'period_label' => Carbon::parse($currentMonth)->translatedFormat('F Y'),
+                'total_qco' => $qcoList->count(),
+                'active_qco' => $activeQcos->count(),
+                'cancelled_qco' => $qcoList->where('status', 'CANCEL')->count(),
+                'overall_completion_pct' => $totalAllReqItems > 0 ? round(($totalAllCompItems / $totalAllReqItems) * 100, 1) : 0,
+                'overall_ontime_pct' => $totalAllEvaluated > 0 ? round(($totalAllOnTime / $totalAllEvaluated) * 100, 1) : 0,
+            ],
+            'departments' => $deptReports,
+            'kpi3_planner_initiation' => [
+                'total' => $plannerTotal,
+                'ideal' => $idealCount,
+                'acceptable' => $acceptableCount,
+                'alert' => $alertCount,
+                'compliant_pct' => $plannerTotal > 0 ? round((($idealCount + $acceptableCount) / $plannerTotal) * 100, 1) : 0,
+                'ideal_pct' => $plannerTotal > 0 ? round(($idealCount / $plannerTotal) * 100, 1) : 0,
+                'avg_lead_days' => count($plannerLeadList) > 0 ? round(array_sum($plannerLeadList) / count($plannerLeadList), 1) : null,
+                'alerts' => $plannerAlerts,
+            ],
+            'kpi4_production_actual' => [
+                'on_time_h0' => $onTimeH0,
+                'within_h1' => $withinH1,
+                'late_input' => $lateInput,
+                'missing_due' => $missingDue,
+                'upcoming' => $upcoming,
+                'inputted' => $prodInputted,
+                'due_total' => $prodDueTotal,
+                'compliance_pct' => $prodDueTotal > 0 ? round(($prodInputted / $prodDueTotal) * 100, 1) : 0,
+                'ontime_pct' => $prodInputted > 0 ? round((($onTimeH0 + $withinH1) / $prodInputted) * 100, 1) : 0,
+                'match_plan' => $matchPlan,
+                'shifted_plan' => $shiftedPlan,
+                'avg_delay_days' => count($prodDelays) > 0 ? round(array_sum($prodDelays) / count($prodDelays), 1) : null,
+                'pending_list' => $pendingActualList,
+            ],
+        ];
     }
     public function dataModal(Request $request)
     {

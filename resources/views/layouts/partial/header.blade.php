@@ -1,5 +1,5 @@
 <!--begin::Header-->
-<nav class="app-header navbar navbar-expand bg-body" id="display_header">
+<nav class="app-header navbar navbar-expand bg-transparent" id="display_header">
     <!--begin::Container-->
     <div class="container-fluid">
         <!--begin::Start Navbar Links-->
@@ -9,8 +9,8 @@
                     <i class="bi bi-list"></i>
                 </a>
             </li>
-            <li class="nav-item d-none d-md-block"><a href="#" class="nav-link">Home</a></li>
-            <li class="nav-item d-none d-md-block"><a href="#" class="nav-link">Contact</a></li>
+            <li class="nav-item d-none d-md-block"><a href="{{ route('main') }}" class="nav-link">Home</a></li>
+            <li class="nav-item d-none d-md-block"><a href="{{ url('QCO') }}" class="nav-link">QCO Dashboard</a></li>
         </ul>
         <!--end::Start Navbar Links-->
         <!--begin::End Navbar Links-->
@@ -75,12 +75,7 @@
                         {{-- Footer --}}
                         <li class="user-footer">
 
-                            <a href="{{ route('profile.edit') }}" class="btn btn-default btn-flat">
-
-                                Profile
-                            </a>
-
-                            <form action="{{ route('logout') }}" method="POST" class="d-inline float-end">
+                            <form action="{{ route('logout') }}" method="POST" class="d-grid">
 
                                 @csrf
 
@@ -106,9 +101,11 @@
                     <i data-lte-icon="minimize" class="bi bi-fullscreen-exit" style="display: none"></i>
                 </a>
             </li>
-            <button id="theme-toggle" class="btn btn-outline-secondary">
-                <i id="theme-icon" class="bi bi-sun"></i>
-            </button>
+            <li class="nav-item d-flex align-items-center ms-2">
+                <button id="theme-toggle" class="btn btn-outline-secondary btn-sm">
+                    <i id="theme-icon" class="bi bi-sun"></i>
+                </button>
+            </li>
 
         </ul>
         <!--end::End Navbar Links-->

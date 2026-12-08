@@ -121,7 +121,7 @@
                             <a href="{{ request()->fullUrlWithQuery(['month' => \Carbon\Carbon::parse($currentMonth ?? now())->subMonth()->format('Y-m')]) }}"
                                 class="btn btn-sm btn-outline-secondary">&laquo; Prev</a>
                             <span
-                                class="btn btn-sm btn-light disabled fw-bold">{{ \Carbon\Carbon::parse($currentMonth ?? now())->translatedFormat('F Y') }}</span>
+                                class="btn btn-sm qco-month-badge disabled fw-bold">{{ \Carbon\Carbon::parse($currentMonth ?? now())->translatedFormat('F Y') }}</span>
                             <a href="{{ request()->fullUrlWithQuery(['month' => \Carbon\Carbon::parse($currentMonth ?? now())->addMonth()->format('Y-m')]) }}"
                                 class="btn btn-sm btn-outline-secondary">Next &raquo;</a>
                         </div>
@@ -208,6 +208,17 @@
                                     </li>
                                 @endif
                             @endauth
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link font-weight-bold" id="reporting-tab" data-bs-toggle="tab"
+                                    data-bs-target="#reporting-content" type="button" role="tab"
+                                    aria-controls="reporting-content" aria-selected="false">
+                                    <i class="bi bi-bar-chart-line me-1"></i>Reporting
+                                    @if (($reporting['kpi3_planner_initiation']['alert'] ?? 0) > 0)
+                                        <span class="badge bg-danger rounded-pill ms-1"
+                                            title="Alert Inisiasi Planner <= H-2">{{ $reporting['kpi3_planner_initiation']['alert'] }}</span>
+                                    @endif
+                                </button>
+                            </li>
                         </ul>
                     </div>
 
@@ -215,174 +226,325 @@
                     <div class="card-body">
                         <div class="tab-content" id="checklistTabContent">
 
-                            <!-- TAB 1: CALENDAR VIEW -->
+                            <!-- TAB 1: CALENDAR VIEW (MASTER-DETAIL SPLIT) -->
                             <div class="tab-pane fade show active" id="calendar-content" role="tabpanel"
-                                aria-labelledby="master-tab">
-                                <style>
-                                    .calendar-grid {
-                                        display: grid;
-                                        grid-template-columns: repeat(7, minmax(0, 1fr));
-                                        gap: 8px;
+                                aria-labelledby="calendar-tab">
+                                @php
+                                    use Carbon\Carbon;
+                                    $targetDate = isset($currentMonth) ? Carbon::parse($currentMonth) : Carbon::now();
+                                    $startOfMonth = $targetDate->copy()->startOfMonth();
+                                    $endOfMonth = $targetDate->copy()->endOfMonth();
+
+                                    $startDate = $startOfMonth->copy()->startOfWeek(Carbon::SUNDAY);
+                                    $endDate = $endOfMonth->copy()->endOfWeek(Carbon::SATURDAY);
+
+                                    $qcoByDate = isset($qcoList)
+                                        ? $qcoList->groupBy(function ($item) {
+                                            return Carbon::parse($item->change_over_date)->format('Y-m-d');
+                                        })
+                                        : collect();
+
+                                    $todayStr = Carbon::today()->format('Y-m-d');
+                                    $defaultSelectedDate = null;
+
+                                    if (
+                                        $todayStr >= $startOfMonth->format('Y-m-d') &&
+                                        $todayStr <= $endOfMonth->format('Y-m-d')
+                                    ) {
+                                        $defaultSelectedDate = $todayStr;
+                                    } else {
+                                        $firstEventInMonth = $qcoByDate
+                                            ->keys()
+                                            ->first(function ($d) use ($startOfMonth, $endOfMonth) {
+                                                return $d >= $startOfMonth->format('Y-m-d') &&
+                                                    $d <= $endOfMonth->format('Y-m-d');
+                                            });
+                                        $defaultSelectedDate = $firstEventInMonth ?: $startOfMonth->format('Y-m-d');
                                     }
 
-                                    .calendar-day-header {
-                                        text-align: center;
-                                        font-weight: 600;
-                                        color: #6c757d;
-                                        padding-bottom: 8px;
-                                        border-bottom: 2px solid #dee2e6;
-                                    }
-
-                                    .calendar-cell {
-                                        height: 120px;
-                                        min-height: 120px;
-                                        max-height: 120px;
-                                        background-color: #f8f9fa;
-                                        border: 1px solid #e9ecef;
-                                        border-radius: 6px;
-                                        padding: 6px;
-                                        position: relative;
-                                        overflow-y: auto;
-                                        display: flex;
-                                        flex-direction: column;
-                                    }
-
-                                    .calendar-cell.other-month {
-                                        background-color: #ffffff;
-                                        opacity: 0.4;
-                                    }
-
-                                    .calendar-cell.today {
-                                        background-color: #fff3cd;
-                                        border-color: #ffeeba;
-                                    }
-
-                                    .calendar-cell::-webkit-scrollbar {
-                                        width: 4px;
-                                    }
-
-                                    .calendar-cell::-webkit-scrollbar-track {
-                                        background: transparent;
-                                    }
-
-                                    .calendar-cell::-webkit-scrollbar-thumb {
-                                        background: #ced4da;
-                                        border-radius: 4px;
-                                    }
-
-                                    .calendar-cell::-webkit-scrollbar-thumb:hover {
-                                        background: #adb5bd;
-                                    }
-
-                                    .day-number {
-                                        font-size: 0.85rem;
-                                        font-weight: bold;
-                                        color: #495057;
-                                    }
-
-                                    .handwritten-badge {
-                                        font-family: 'Caveat', cursive;
-                                        font-size: 1.25rem;
-                                        line-height: 1.1;
-                                        color: #0d6efd;
-                                        transform: rotate(-3deg);
-                                        display: inline-block;
-                                        background: rgba(13, 110, 253, 0.05);
-                                        padding: 2px 6px;
-                                        border-radius: 4px;
-                                        border: 1px dashed rgba(13, 110, 253, 0.3);
-                                        margin-top: 2px;
-                                        cursor: pointer;
-                                    }
-                                </style>
-
-                                <div class="calendar-grid mb-2">
-                                    <div class="calendar-day-header">Min</div>
-                                    <div class="calendar-day-header">Sen</div>
-                                    <div class="calendar-day-header">Sel</div>
-                                    <div class="calendar-day-header">Rab</div>
-                                    <div class="calendar-day-header">Kam</div>
-                                    <div class="calendar-day-header">Jum</div>
-                                    <div class="calendar-day-header">Sab</div>
-                                </div>
-
-                                <div class="calendar-grid">
-                                    @php
-                                        use Carbon\Carbon;
-                                        $targetDate = isset($currentMonth)
-                                            ? Carbon::parse($currentMonth)
-                                            : Carbon::now();
-                                        $startOfMonth = $targetDate->copy()->startOfMonth();
-                                        $endOfMonth = $targetDate->copy()->endOfMonth();
-
-                                        $startDate = $startOfMonth->copy()->startOfWeek(Carbon::SUNDAY);
-                                        $endDate = $endOfMonth->copy()->endOfWeek(Carbon::SATURDAY);
-
-                                        $qcoByDate = isset($qcoList)
-                                            ? $qcoList->groupBy(function ($item) {
-                                                return Carbon::parse($item->change_over_date)->format('Y-m-d');
+                                    $calendarEventsPayload = [];
+                                    foreach ($qcoByDate as $dKey => $eventsOnDay) {
+                                        $calendarEventsPayload[$dKey] = $eventsOnDay
+                                            ->map(function ($qco) {
+                                                return [
+                                                    'id' => $qco->id,
+                                                    'cell' => $qco->cell_info->area ?? 'Cell ' . $qco->cell,
+                                                    'model' => $qco->model ?? '-',
+                                                    'stage' => $qco->stage ?? '-',
+                                                    'status' => $qco->status ?? 'NOT YET',
+                                                    'status_plan' => $qco->status_plan ?? 'plan',
+                                                    'completion' => (int) round((float) ($qco->completion ?? 0)),
+                                                ];
                                             })
-                                            : collect();
-                                    @endphp
+                                            ->values()
+                                            ->all();
+                                    }
+                                @endphp
 
-                                    @while ($startDate <= $endDate)
-                                        @php
-                                            $dateString = $startDate->format('Y-m-d');
-                                            $isToday = $startDate->isToday();
-                                            $isCurrentMonth = $startDate->month === $targetDate->month;
-                                            $dayEvents = $qcoByDate->get($dateString, collect());
-                                        @endphp
+                                <div class="row g-3 align-items-stretch">
+                                    <!-- Kiri: Kalender Dominan -->
+                                    <div class="col-12 col-lg-7 col-xl-8">
+                                        <div class="qco-cal-shell h-100 d-flex flex-column justify-content-between">
+                                            <div>
+                                                <div class="qco-cal-weekdays mb-2">
+                                                    <div class="qco-cal-weekday is-sunday">Min</div>
+                                                    <div class="qco-cal-weekday">Sen</div>
+                                                    <div class="qco-cal-weekday">Sel</div>
+                                                    <div class="qco-cal-weekday">Rab</div>
+                                                    <div class="qco-cal-weekday">Kam</div>
+                                                    <div class="qco-cal-weekday">Jum</div>
+                                                    <div class="qco-cal-weekday">Sab</div>
+                                                </div>
 
-                                        <div
-                                            class="calendar-cell {{ !$isCurrentMonth ? 'other-month' : '' }} {{ $isToday ? 'today' : '' }}">
-                                            <div class="day-number">{{ $startDate->format('j') }}</div>
+                                                <div class="qco-cal-grid" id="qcoCalendarGrid">
+                                                    @while ($startDate <= $endDate)
+                                                        @php
+                                                            $dateString = $startDate->format('Y-m-d');
+                                                            $isToday = $startDate->isToday();
+                                                            $isCurrentMonth = $startDate->month === $targetDate->month;
+                                                            $isSunday = $startDate->dayOfWeek === Carbon::SUNDAY;
+                                                            $isSelected = $dateString === $defaultSelectedDate;
+                                                            $dayEvents = $qcoByDate->get($dateString, collect());
 
-                                            <!-- Container pembungkus untuk membatasi tinggi maksimal 2 komponen dan mengaktifkan scroll -->
-                                            <div class="event-list-container"
-                                                style="max-height: 85px; overflow-y: auto; overflow-x: hidden;">
-                                                @foreach ($dayEvents as $qco)
-                                                    @php
-                                                        // Ambil nama area cell jika relasinya ada (asumsi relasi cell_info ada)
-                                                        $cellName = $qco->cell_info->area ?? 'Cell ' . $qco->cell;
+                                                            $barStatuses = $dayEvents
+                                                                ->map(function ($qco) {
+                                                                    if ($qco->status === 'CANCEL') {
+                                                                        return 'is-cancel';
+                                                                    }
+                                                                    if ((float) $qco->completion >= 100) {
+                                                                        return 'is-done';
+                                                                    }
+                                                                    if ((float) $qco->completion >= 50) {
+                                                                        return 'is-progress';
+                                                                    }
+                                                                    return 'is-pending';
+                                                                })
+                                                                ->values();
+                                                        @endphp
 
-                                                        if ($qco->status === 'CANCEL') {
-                                                            // Badge untuk jadwal lama yang digeser/dibatalkan
-                                                            $color_status =
-                                                                'bg-light text-muted border border-secondary text-decoration-line-through';
-                                                            // Tampilkan info jelas model & cell-nya, ditambah teks pindah
-                                                            $badgeContent = "<small class='d-block' style='font-size: 0.7rem;'>[{$cellName}]</small> {$qco->model} ➔ Direschedule";
-                                                        } else {
-                                                            // Warna normal berdasarkan completion
-                                                            if ($qco->completion == 100) {
-                                                                $color_status = 'bg-success text-white';
-                                                            } elseif ($qco->completion >= 50) {
-                                                                $color_status = 'bg-warning text-dark';
-                                                            } else {
-                                                                $color_status = 'bg-danger text-white';
-                                                            }
+                                                        <button type="button"
+                                                            class="qco-cal-day {{ !$isCurrentMonth ? 'is-other-month' : '' }} {{ $isToday ? 'is-today' : '' }} {{ $isSunday ? 'is-sunday' : '' }} {{ $isSelected ? 'is-selected' : '' }} {{ $dayEvents->count() > 0 ? 'has-events' : '' }}"
+                                                            data-date="{{ $dateString }}"
+                                                            aria-label="Tanggal {{ $startDate->format('j F Y') }}">
+                                                            <span class="qco-cal-top">
+                                                                <span
+                                                                    class="qco-cal-num">{{ $startDate->format('j') }}</span>
+                                                                @if ($dayEvents->count() > 0)
+                                                                    <span
+                                                                        class="qco-cal-count-pill d-none d-lg-inline-flex">{{ $dayEvents->count() }}
+                                                                        QCO</span>
+                                                                @endif
+                                                            </span>
 
-                                                            $badgeContent = "<small class='d-block' style='font-size: 0.7rem;'>[{$cellName}]</small> {$qco->model}";
+                                                            <span class="qco-cal-bars">
+                                                                @foreach ($barStatuses->take(5) as $barClass)
+                                                                    <span class="qco-cal-bar {{ $barClass }}"></span>
+                                                                @endforeach
+                                                                @if ($barStatuses->count() > 5)
+                                                                    <span
+                                                                        class="qco-cal-more">+{{ $barStatuses->count() - 5 }}</span>
+                                                                @endif
+                                                            </span>
+                                                        </button>
 
-                                                            // Jika ini data hasil reschedule, tambahkan indikator
-                                                            if ($qco->status_plan === 'rescheduled') {
-                                                                $badgeContent .= ' 🔄';
-                                                            }
-                                                        }
-                                                    @endphp
+                                                        @php $startDate->addDay(); @endphp
+                                                    @endwhile
+                                                </div>
+                                            </div>
 
-                                                    <div title="Model: {{ $qco->model }} | Cell: {{ $cellName }} | Status: {{ $qco->status }}"
-                                                        onclick="openModalQCO('{{ $qco->id }}')"
-                                                        class="p-1 mb-1 rounded shadow-sm cursor-pointer {{ $color_status }}"
-                                                        style="font-size: 0.85rem; line-height: 1.2; text-align: left;">
-                                                        {!! $badgeContent !!}
-                                                    </div>
-                                                @endforeach
+                                            <!-- Legend Indikator Status -->
+                                            <div
+                                                class="qco-cal-legend mt-3 pt-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                <div class="d-flex flex-wrap align-items-center gap-3 small">
+                                                    <span class="qco-legend-item"><span
+                                                            class="qco-cal-bar is-done"></span> Done (100%)</span>
+                                                    <span class="qco-legend-item"><span
+                                                            class="qco-cal-bar is-progress"></span> &ge;50%</span>
+                                                    <span class="qco-legend-item"><span
+                                                            class="qco-cal-bar is-pending"></span> &lt;50%</span>
+                                                    <span class="qco-legend-item"><span
+                                                            class="qco-cal-bar is-cancel"></span> Cancel</span>
+                                                </div>
+                                                @if ($todayStr >= $startOfMonth->format('Y-m-d') && $todayStr <= $endOfMonth->format('Y-m-d'))
+                                                    <button type="button" id="btnQcoJumpToday"
+                                                        class="btn btn-xs btn-outline-info py-0 px-2"
+                                                        style="font-size: 0.72rem;" data-today="{{ $todayStr }}">
+                                                        Hari Ini
+                                                    </button>
+                                                @endif
                                             </div>
                                         </div>
+                                    </div>
 
-                                        @php $startDate->addDay(); @endphp
-                                    @endwhile
+                                    <!-- Kanan: Detail Agenda Tanggal Terpilih -->
+                                    <div class="col-12 col-lg-5 col-xl-4">
+                                        <div class="qco-agenda-panel h-100 d-flex flex-column">
+                                            <div
+                                                class="qco-agenda-header d-flex justify-content-between align-items-center gap-2 pb-3 mb-3">
+                                                <div class="d-flex align-items-baseline gap-2 flex-wrap">
+                                                    <span class="qco-agenda-daynum" id="qcoAgendaDayNum">--</span>
+                                                    <div>
+                                                        <span class="qco-agenda-weekday fw-bold text-uppercase"
+                                                            id="qcoAgendaWeekday">-</span>
+                                                        <div class="small text-muted" id="qcoAgendaMonthYear">-</div>
+                                                    </div>
+                                                </div>
+                                                <span class="badge rounded-pill qco-agenda-count" id="qcoAgendaCount">0
+                                                    Jadwal QCO</span>
+                                            </div>
+
+                                            <div id="qcoAgendaList" class="qco-agenda-list flex-grow-1">
+                                                <!-- Diisi dinamis oleh JS saat memilih tanggal -->
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
+
+                                <script>
+                                    (function() {
+                                        const eventsByDate = @json($calendarEventsPayload);
+                                        const defaultDate = @json($defaultSelectedDate);
+                                        const gridEl = document.getElementById('qcoCalendarGrid');
+                                        const listEl = document.getElementById('qcoAgendaList');
+                                        const dayNumEl = document.getElementById('qcoAgendaDayNum');
+                                        const weekdayEl = document.getElementById('qcoAgendaWeekday');
+                                        const monthYearEl = document.getElementById('qcoAgendaMonthYear');
+                                        const countEl = document.getElementById('qcoAgendaCount');
+                                        const jumpTodayBtn = document.getElementById('btnQcoJumpToday');
+
+                                        const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+                                        const monthNames = [
+                                            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                                            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+                                        ];
+
+                                        function escapeHtml(val) {
+                                            return String(val ?? '')
+                                                .replace(/&/g, '&amp;')
+                                                .replace(/</g, '&lt;')
+                                                .replace(/>/g, '&gt;')
+                                                .replace(/"/g, '&quot;')
+                                                .replace(/'/g, '&#039;');
+                                        }
+
+                                        function selectDate(dateStr) {
+                                            if (!dateStr || !gridEl || !listEl) return;
+
+                                            gridEl.querySelectorAll('.qco-cal-day.is-selected').forEach(el => {
+                                                el.classList.remove('is-selected');
+                                            });
+                                            const activeBtn = gridEl.querySelector(`.qco-cal-day[data-date="${dateStr}"]`);
+                                            if (activeBtn) {
+                                                activeBtn.classList.add('is-selected');
+                                            }
+
+                                            const parts = dateStr.split('-');
+                                            const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                                            if (dayNumEl) dayNumEl.textContent = String(dt.getDate()).padStart(2, '0');
+                                            if (weekdayEl) weekdayEl.textContent = dayNames[dt.getDay()] || '';
+                                            if (monthYearEl) monthYearEl.textContent = `${monthNames[dt.getMonth()]} ${dt.getFullYear()}`;
+
+                                            const items = eventsByDate[dateStr] || [];
+                                            if (countEl) {
+                                                countEl.textContent = `${items.length} Jadwal QCO`;
+                                            }
+
+                                            if (items.length === 0) {
+                                                listEl.innerHTML = `
+                                                    <div class="qco-agenda-empty text-center py-5 px-3">
+                                                        <div class="mb-2 opacity-50">
+                                                            <i class="bi bi-calendar2-x fs-1 text-info"></i>
+                                                        </div>
+                                                        <div class="fw-semibold mb-1">Tidak ada jadwal QCO pada tanggal ini</div>
+                                                        <div class="small text-muted">
+                                                            Pilih tanggal bertanda garis warna pada kalender untuk melihat detail QCO.
+                                                        </div>
+                                                    </div>
+                                                `;
+                                                return;
+                                            }
+
+                                            listEl.innerHTML = items.map(ev => {
+                                                const isCancel = ev.status === 'CANCEL';
+                                                const pct = Math.max(0, Math.min(100, Number(ev.completion) || 0));
+
+                                                let tone = 'is-pending';
+                                                let badgeClass = 'bg-danger';
+                                                let statusText = `${pct}% · NOT YET`;
+
+                                                if (isCancel) {
+                                                    tone = 'is-cancel';
+                                                    badgeClass = 'bg-secondary';
+                                                    statusText = 'CANCEL / DIRESCHEDULE';
+                                                } else if (pct >= 100) {
+                                                    tone = 'is-done';
+                                                    badgeClass = 'bg-success';
+                                                    statusText = '100% · DONE';
+                                                } else if (pct >= 50) {
+                                                    tone = 'is-progress';
+                                                    badgeClass = 'bg-warning text-dark';
+                                                    statusText = `${pct}% · IN PROGRESS`;
+                                                }
+
+                                                const rescheduleTag = !isCancel && ev.status_plan === 'rescheduled' ?
+                                                    `<span class="badge bg-info text-dark ms-1"><i class="bi bi-arrow-repeat me-1"></i>Rescheduled</span>` :
+                                                    '';
+
+                                                const planTag = ev.status_plan ?
+                                                    `<span class="qco-meta-chip">${escapeHtml(String(ev.status_plan).toUpperCase())}</span>` :
+                                                    '';
+
+                                                return `
+                                                    <div class="qco-agenda-item ${tone}" onclick="openModalQCO('${escapeHtml(ev.id)}')" role="button" tabindex="0">
+                                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                                            <div class="min-w-0">
+                                                                <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                                                                    <span class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25">[${escapeHtml(ev.cell)}]</span>
+                                                                    ${rescheduleTag}
+                                                                </div>
+                                                                <div class="fw-bold qco-agenda-model ${isCancel ? 'text-decoration-line-through text-muted' : ''}">
+                                                                    ${escapeHtml(ev.model)}
+                                                                </div>
+                                                            </div>
+                                                            <span class="badge ${badgeClass} flex-shrink-0">${statusText}</span>
+                                                        </div>
+
+                                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted mb-2">
+                                                            <span><i class="bi bi-layers me-1"></i>${escapeHtml(ev.stage)}</span>
+                                                            ${planTag}
+                                                        </div>
+
+                                                        <div class="d-flex align-items-center gap-2">
+                                                            <div class="progress flex-grow-1" style="height: 5px;">
+                                                                <div class="progress-bar ${isCancel ? 'bg-secondary' : (pct >= 100 ? 'bg-success' : (pct >= 50 ? 'bg-warning' : 'bg-danger'))}"
+                                                                     style="width: ${pct}%;"></div>
+                                                            </div>
+                                                            <span class="small text-info fw-semibold flex-shrink-0" style="font-size: 0.75rem;">
+                                                                Detail <i class="bi bi-chevron-right"></i>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                `;
+                                            }).join('');
+                                        }
+
+                                        if (gridEl) {
+                                            gridEl.addEventListener('click', function(e) {
+                                                const btn = e.target.closest('.qco-cal-day');
+                                                if (!btn) return;
+                                                selectDate(btn.getAttribute('data-date'));
+                                            });
+                                        }
+
+                                        if (jumpTodayBtn) {
+                                            jumpTodayBtn.addEventListener('click', function() {
+                                                selectDate(this.getAttribute('data-today'));
+                                            });
+                                        }
+
+                                        selectDate(defaultDate);
+                                    })();
+                                </script>
                             </div>
 
                             <!-- TAB 2: DETAIL CONTENT -->
@@ -560,6 +722,488 @@
                                 @endif
                             @endauth
 
+                            <!-- TAB 4: REPORTING DASHBOARD -->
+                            @php
+                                $repSummary = $reporting['summary'] ?? [];
+                                $repDepts = $reporting['departments'] ?? [];
+                                $repPlanner = $reporting['kpi3_planner_initiation'] ?? [];
+                                $repProd = $reporting['kpi4_production_actual'] ?? [];
+                            @endphp
+                            <div class="tab-pane fade" id="reporting-content" role="tabpanel"
+                                aria-labelledby="reporting-tab">
+
+                                <!-- Ringkasan KPI Periode -->
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <div>
+                                        <h5 class="fw-bold mb-0">
+                                            <i class="bi bi-graph-up-arrow text-info me-2"></i>Performance Reporting —
+                                            {{ $repSummary['period_label'] ?? '' }}
+                                        </h5>
+                                        <small class="text-muted">
+                                            Menganalisis {{ $repSummary['active_qco'] ?? 0 }} jadwal QCO aktif
+                                            ({{ $repSummary['cancelled_qco'] ?? 0 }} cancel dikecualikan) berdasarkan
+                                            timestamp aktual
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mb-4">
+                                    <div class="col-6 col-lg-3">
+                                        <div class="iot-kpi-card d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="iot-kpi-label mb-1">Kelengkapan Preparation</div>
+                                                <div class="iot-kpi-value text-info">
+                                                    {{ $repSummary['overall_completion_pct'] ?? 0 }}%
+                                                </div>
+                                                <div class="small text-muted mt-1" style="font-size: 0.74rem;">
+                                                    Rata-rata seluruh dept
+                                                </div>
+                                            </div>
+                                            <div class="iot-kpi-icon"
+                                                style="background: rgba(56, 189, 248, 0.14); color: #38bdf8;">
+                                                <i class="bi bi-clipboard2-check-fill"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-6 col-lg-3">
+                                        <div class="iot-kpi-card d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="iot-kpi-label mb-1">On-Time Prep (&le; H-3)</div>
+                                                <div
+                                                    class="iot-kpi-value {{ ($repSummary['overall_ontime_pct'] ?? 0) >= 80 ? 'text-success' : 'text-warning' }}">
+                                                    {{ $repSummary['overall_ontime_pct'] ?? 0 }}%
+                                                </div>
+                                                <div class="small text-muted mt-1" style="font-size: 0.74rem;">
+                                                    Standar paling telat H-3
+                                                </div>
+                                            </div>
+                                            <div class="iot-kpi-icon"
+                                                style="background: rgba(16, 185, 129, 0.14); color: #34d399;">
+                                                <i class="bi bi-alarm-fill"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-6 col-lg-3">
+                                        <div class="iot-kpi-card d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="iot-kpi-label mb-1">Inisiasi Planner (&ge; H-3)</div>
+                                                <div
+                                                    class="iot-kpi-value {{ ($repPlanner['alert'] ?? 0) > 0 ? 'text-danger' : 'text-success' }}">
+                                                    {{ $repPlanner['compliant_pct'] ?? 0 }}%
+                                                </div>
+                                                <div class="small text-muted mt-1" style="font-size: 0.74rem;">
+                                                    {{ $repPlanner['alert'] ?? 0 }} Alert (&le; H-2) &middot; Ideal H-7:
+                                                    {{ $repPlanner['ideal_pct'] ?? 0 }}%
+                                                </div>
+                                            </div>
+                                            <div class="iot-kpi-icon"
+                                                style="background: rgba(244, 63, 94, 0.14); color: #fb7185;">
+                                                <i class="bi bi-exclamation-octagon-fill"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-6 col-lg-3">
+                                        <div class="iot-kpi-card d-flex align-items-center justify-content-between">
+                                            <div>
+                                                <div class="iot-kpi-label mb-1">Input Aktual Produksi</div>
+                                                <div
+                                                    class="iot-kpi-value {{ ($repProd['missing_due'] ?? 0) > 0 ? 'text-warning' : 'text-success' }}">
+                                                    {{ $repProd['compliance_pct'] ?? 0 }}%
+                                                </div>
+                                                <div class="small text-muted mt-1" style="font-size: 0.74rem;">
+                                                    {{ $repProd['inputted'] ?? 0 }}/{{ $repProd['due_total'] ?? 0 }} jatuh
+                                                    tempo ({{ $repProd['missing_due'] ?? 0 }} belum input)
+                                                </div>
+                                            </div>
+                                            <div class="iot-kpi-icon"
+                                                style="background: rgba(245, 158, 11, 0.14); color: #fbbf24;">
+                                                <i class="bi bi-check2-square"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- ROW 1: KPI 1 & KPI 2 -->
+                                <div class="row g-3 mb-4">
+                                    <!-- KPI 1: Kelengkapan Preparation Per Department -->
+                                    <div class="col-12 col-xl-6">
+                                        <div class="card h-100 shadow-sm">
+                                            <div
+                                                class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                <h6 class="card-title mb-0">
+                                                    <i class="bi bi-bar-chart-fill text-info me-2"></i>1. Kelengkapan
+                                                    Preparation per Department
+                                                </h6>
+                                                <span class="badge bg-info bg-opacity-25 text-info">Progress Item %</span>
+                                            </div>
+                                            <div class="card-body">
+                                                <div id="reportDeptCompletionChart" style="min-height: 270px;"></div>
+                                                <div class="table-responsive mt-3">
+                                                    <table
+                                                        class="table table-sm table-bordered text-center align-middle mb-0"
+                                                        style="font-size: 0.78rem;">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Department</th>
+                                                                <th>Item Selesai</th>
+                                                                <th>QCO Lengkap 100%</th>
+                                                                <th>Kelengkapan</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @forelse ($repDepts as $d)
+                                                                <tr>
+                                                                    <td class="fw-bold text-start">{{ $d['name'] }}
+                                                                    </td>
+                                                                    <td>{{ $d['completed_items'] }} /
+                                                                        {{ $d['total_items'] }}</td>
+                                                                    <td>{{ $d['completed_qcos'] }} /
+                                                                        {{ $d['assigned_qcos'] }} QCO</td>
+                                                                    <td>
+                                                                        <span
+                                                                            class="badge {{ $d['completion_pct'] >= 90 ? 'bg-success' : ($d['completion_pct'] >= 60 ? 'bg-warning text-dark' : 'bg-danger') }}">
+                                                                            {{ $d['completion_pct'] }}%
+                                                                        </span>
+                                                                    </td>
+                                                                </tr>
+                                                            @empty
+                                                                <tr>
+                                                                    <td colspan="4" class="text-muted">Belum ada data
+                                                                        pada
+                                                                        periode ini.</td>
+                                                                </tr>
+                                                            @endforelse
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- KPI 2: Ketepatan Waktu Preparation (<= H-3) Per Department -->
+                                    <div class="col-12 col-xl-6">
+                                        <div class="card h-100 shadow-sm">
+                                            <div
+                                                class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                <h6 class="card-title mb-0">
+                                                    <i class="bi bi-clock-history text-success me-2"></i>2. Ketepatan Waktu
+                                                    Preparation (Standar &le; H-3)
+                                                </h6>
+                                                <span class="badge bg-success bg-opacity-25 text-success">Deadline
+                                                    H-3</span>
+                                            </div>
+                                            <div class="card-body">
+                                                <div id="reportDeptTimelinessChart" style="min-height: 270px;"></div>
+                                                <div class="table-responsive mt-3">
+                                                    <table
+                                                        class="table table-sm table-bordered text-center align-middle mb-0"
+                                                        style="font-size: 0.78rem;">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Department</th>
+                                                                <th>On Time (&le; H-3)</th>
+                                                                <th>Terlambat / Overdue</th>
+                                                                <th>Pending</th>
+                                                                <th>Rata-rata</th>
+                                                                <th>On-Time Rate</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @forelse ($repDepts as $d)
+                                                                <tr>
+                                                                    <td class="fw-bold text-start">{{ $d['name'] }}
+                                                                    </td>
+                                                                    <td class="text-success fw-bold">{{ $d['on_time'] }}
+                                                                    </td>
+                                                                    <td
+                                                                        class="{{ $d['total_late'] > 0 ? 'text-danger fw-bold' : 'text-muted' }}">
+                                                                        {{ $d['total_late'] }}
+                                                                    </td>
+                                                                    <td class="text-muted">{{ $d['pending'] }}</td>
+                                                                    <td>
+                                                                        @if ($d['avg_lead_days'] !== null)
+                                                                            <span class="qco-meta-chip">
+                                                                                {{ $d['avg_lead_days'] >= 0 ? 'H-' . $d['avg_lead_days'] : 'H+' . abs($d['avg_lead_days']) }}
+                                                                            </span>
+                                                                        @else
+                                                                            <span class="text-muted">-</span>
+                                                                        @endif
+                                                                    </td>
+                                                                    <td>
+                                                                        <span
+                                                                            class="badge {{ $d['ontime_pct'] >= 80 ? 'bg-success' : ($d['ontime_pct'] >= 50 ? 'bg-warning text-dark' : 'bg-danger') }}">
+                                                                            {{ $d['ontime_pct'] }}%
+                                                                        </span>
+                                                                    </td>
+                                                                </tr>
+                                                            @empty
+                                                                <tr>
+                                                                    <td colspan="6" class="text-muted">Belum ada data
+                                                                        pada
+                                                                        periode ini.</td>
+                                                                </tr>
+                                                            @endforelse
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- ROW 2: KPI 3 & KPI 4 -->
+                                <div class="row g-3">
+                                    <!-- KPI 3: Performa Inisiasi Planner + Alert <= H-2 -->
+                                    <div class="col-12 col-xl-6">
+                                        <div class="card h-100 shadow-sm">
+                                            <div
+                                                class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                <h6 class="card-title mb-0">
+                                                    <i class="bi bi-calendar-plus-fill text-warning me-2"></i>3. Performa
+                                                    Inisiasi Planner (Target H-7, Maks. H-3)
+                                                </h6>
+                                                @if (($repPlanner['alert'] ?? 0) > 0)
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-bell-fill me-1"></i>{{ $repPlanner['alert'] }}
+                                                        Alert
+                                                        (&le; H-2)
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-success">0 Alert (&le; H-2)</span>
+                                                @endif
+                                            </div>
+                                            <div class="card-body">
+                                                <div class="row g-3 align-items-center mb-3">
+                                                    <div class="col-12 col-md-6">
+                                                        <div id="reportPlannerInitChart" style="min-height: 230px;"></div>
+                                                    </div>
+                                                    <div class="col-12 col-md-6">
+                                                        <div class="d-flex flex-column gap-2">
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small"><span
+                                                                        class="badge bg-success me-1">&ge; H-7</span>
+                                                                    Ideal</span>
+                                                                <strong>{{ $repPlanner['ideal'] ?? 0 }} QCO
+                                                                    ({{ $repPlanner['ideal_pct'] ?? 0 }}%)</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small"><span
+                                                                        class="badge bg-info text-dark me-1">H-6..H-3</span>
+                                                                    Batas Toleransi</span>
+                                                                <strong>{{ $repPlanner['acceptable'] ?? 0 }} QCO</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small"><span
+                                                                        class="badge bg-danger me-1">&le; H-2</span> Alert
+                                                                    Improvement</span>
+                                                                <strong
+                                                                    class="text-danger">{{ $repPlanner['alert'] ?? 0 }}
+                                                                    QCO</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small text-muted">Rata-rata Lead Time
+                                                                    Inisiasi</span>
+                                                                <strong>
+                                                                    @if (($repPlanner['avg_lead_days'] ?? null) !== null)
+                                                                        {{ $repPlanner['avg_lead_days'] >= 0 ? 'H-' . $repPlanner['avg_lead_days'] : 'H+' . abs($repPlanner['avg_lead_days']) }}
+                                                                    @else
+                                                                        -
+                                                                    @endif
+                                                                </strong>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @if (!empty($repPlanner['alerts']))
+                                                    <div
+                                                        class="alert alert-danger py-2 px-3 mb-2 d-flex align-items-center gap-2">
+                                                        <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                                                        <div class="small">
+                                                            <strong>Alert Inisiasi &le; H-2
+                                                                ({{ count($repPlanner['alerts']) }} jadwal):</strong>
+                                                            Perlu evaluasi &amp; improvement agar inisiasi planner minimal
+                                                            H-3 (ideal H-7).
+                                                        </div>
+                                                    </div>
+                                                    <div class="table-responsive"
+                                                        style="max-height: 220px; overflow-y: auto;">
+                                                        <table
+                                                            class="table table-sm table-bordered table-hover text-center align-middle mb-0"
+                                                            style="font-size: 0.78rem;">
+                                                            <thead class="sticky-top">
+                                                                <tr>
+                                                                    <th>Cell / Model</th>
+                                                                    <th>Tgl CO</th>
+                                                                    <th>Tgl Input</th>
+                                                                    <th>Lead Time</th>
+                                                                    <th>Tipe</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach ($repPlanner['alerts'] as $al)
+                                                                    <tr style="cursor: pointer;"
+                                                                        onclick="openModalQCO('{{ $al['id'] }}')">
+                                                                        <td class="text-start">
+                                                                            <span
+                                                                                class="badge bg-primary bg-opacity-25 text-info">[{{ $al['cell'] }}]</span>
+                                                                            <span
+                                                                                class="fw-semibold">{{ $al['model'] }}</span>
+                                                                        </td>
+                                                                        <td>{{ $al['change_over_date'] }}</td>
+                                                                        <td>{{ $al['created_at'] }}</td>
+                                                                        <td><span
+                                                                                class="badge bg-danger">{{ $al['lead_label'] }}</span>
+                                                                        </td>
+                                                                        <td><span
+                                                                                class="qco-meta-chip">{{ $al['status_plan'] }}</span>
+                                                                        </td>
+                                                                    </tr>
+                                                                @endforeach
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                @else
+                                                    <div class="alert alert-success py-2 px-3 mb-0 small">
+                                                        <i class="bi bi-check-circle-fill me-1"></i>
+                                                        Semua jadwal aktif pada periode ini sudah diinisiasi &ge; H-3
+                                                        sebelum Change Over.
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- KPI 4: Performa Department Produksi Penginputan Aktual CO -->
+                                    <div class="col-12 col-xl-6">
+                                        <div class="card h-100 shadow-sm">
+                                            <div
+                                                class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                <h6 class="card-title mb-0">
+                                                    <i class="bi bi-cpu-fill text-primary me-2"></i>4. Performa Produksi
+                                                    Input Aktual Change Over
+                                                </h6>
+                                                <span class="badge bg-primary bg-opacity-25 text-info">
+                                                    On-Time &le; H+1: {{ $repProd['ontime_pct'] ?? 0 }}%
+                                                </span>
+                                            </div>
+                                            <div class="card-body">
+                                                <div class="row g-3 align-items-center mb-3">
+                                                    <div class="col-12 col-md-6">
+                                                        <div id="reportProdActualChart" style="min-height: 230px;"></div>
+                                                    </div>
+                                                    <div class="col-12 col-md-6">
+                                                        <div class="d-flex flex-column gap-2">
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small"><span
+                                                                        class="badge bg-success me-1">H+0 / H+1</span>
+                                                                    Input Tepat Waktu</span>
+                                                                <strong>{{ ($repProd['on_time_h0'] ?? 0) + ($repProd['within_h1'] ?? 0) }}
+                                                                    QCO</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small"><span
+                                                                        class="badge bg-warning text-dark me-1">&gt;
+                                                                        H+1</span> Input Terlambat</span>
+                                                                <strong>{{ $repProd['late_input'] ?? 0 }} QCO</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small"><span
+                                                                        class="badge bg-danger me-1">Outstanding</span>
+                                                                    Belum Input</span>
+                                                                <strong
+                                                                    class="text-danger">{{ $repProd['missing_due'] ?? 0 }}
+                                                                    QCO</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small text-muted">Sesuai Plan vs Geser</span>
+                                                                <strong>{{ $repProd['match_plan'] ?? 0 }} Sesuai /
+                                                                    {{ $repProd['shifted_plan'] ?? 0 }} Geser</strong>
+                                                            </div>
+                                                            <div
+                                                                class="p-2 rounded bg-light border d-flex justify-content-between align-items-center">
+                                                                <span class="small text-muted">Rata-rata Kecepatan
+                                                                    Input</span>
+                                                                <strong>
+                                                                    @if (($repProd['avg_delay_days'] ?? null) !== null)
+                                                                        H+{{ $repProd['avg_delay_days'] }}
+                                                                    @else
+                                                                        -
+                                                                    @endif
+                                                                </strong>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @if (!empty($repProd['pending_list']))
+                                                    <div class="small fw-semibold text-warning mb-2">
+                                                        <i class="bi bi-hourglass-split me-1"></i>Daftar QCO Jatuh Tempo
+                                                        Belum
+                                                        Input Aktual CO ({{ count($repProd['pending_list']) }}):
+                                                    </div>
+                                                    <div class="table-responsive"
+                                                        style="max-height: 200px; overflow-y: auto;">
+                                                        <table
+                                                            class="table table-sm table-bordered table-hover text-center align-middle mb-0"
+                                                            style="font-size: 0.78rem;">
+                                                            <thead class="sticky-top">
+                                                                <tr>
+                                                                    <th>Cell / Model</th>
+                                                                    <th>Plan Tgl CO</th>
+                                                                    <th>Status Prep</th>
+                                                                    <th>Lewat</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach ($repProd['pending_list'] as $pm)
+                                                                    <tr style="cursor: pointer;"
+                                                                        onclick="openModalQCO('{{ $pm['id'] }}')">
+                                                                        <td class="text-start">
+                                                                            <span
+                                                                                class="badge bg-primary bg-opacity-25 text-info">[{{ $pm['cell'] }}]</span>
+                                                                            <span
+                                                                                class="fw-semibold">{{ $pm['model'] }}</span>
+                                                                        </td>
+                                                                        <td>{{ $pm['change_over_date'] }}</td>
+                                                                        <td>
+                                                                            <span
+                                                                                class="badge {{ $pm['status'] === 'DONE' ? 'bg-success' : 'bg-secondary' }}">{{ $pm['status'] }}</span>
+                                                                        </td>
+                                                                        <td>
+                                                                            <span
+                                                                                class="badge {{ $pm['days_overdue'] > 0 ? 'bg-danger' : 'bg-warning text-dark' }}">
+                                                                                {{ $pm['days_overdue'] > 0 ? 'H+' . $pm['days_overdue'] : 'Hari Ini' }}
+                                                                            </span>
+                                                                        </td>
+                                                                    </tr>
+                                                                @endforeach
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                @else
+                                                    <div class="alert alert-success py-2 px-3 mb-0 small">
+                                                        <i class="bi bi-check-circle-fill me-1"></i>
+                                                        Seluruh QCO yang sudah jatuh tempo telah diinput aktual Change
+                                                        Over-nya oleh Produksi.
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -823,7 +1467,7 @@
                     <input type="hidden" id="validation_preparation_id">
 
                     <!-- Informasi Department dan Checklist -->
-                    <div class="p-3 rounded mb-3" style="background:#e8f2ff;">
+                    <div class="p-3 rounded mb-3 bg-light border">
                         <div class="row mb-1">
                             <div class="col-4 fw-bold">Departement</div>
                             <div class="col-8">

@@ -34,13 +34,14 @@
     const toggleButton = document.getElementById('theme-toggle');
     const themeIcon = document.getElementById('theme-icon');
 
-    const savedTheme = localStorage.getItem('theme');
-    const defaultTheme = bodyElement.getAttribute('data-bs-theme') || 'light';
+    const savedTheme = localStorage.getItem('qco_theme');
+    const defaultTheme = bodyElement.getAttribute('data-bs-theme') || 'dark';
     const initialTheme = savedTheme || defaultTheme;
 
     function applyTheme(theme) {
         bodyElement.setAttribute('data-bs-theme', theme);
-        localStorage.setItem('theme', theme);
+        bodyElement.classList.toggle('iot-dark-page', theme === 'dark');
+        localStorage.setItem('qco_theme', theme);
 
         if (themeIcon) {
             if (theme === 'dark') {
@@ -52,39 +53,9 @@
             }
         }
 
-        const newChartTheme = theme;
-        const newLabelColor = theme === 'dark' ? '#ffffff' : '#333333';
-        const newGridColor = theme === 'dark' ? '#555' : '#e0e0e0';
-
-        let allCharts = [];
-
-        allCharts.forEach(chart => {
-            chart.updateOptions({
-                theme: {
-                    mode: newChartTheme
-                },
-                xaxis: {
-                    labels: {
-                        style: {
-                            colors: newLabelColor
-                        }
-                    }
-                },
-                yaxis: {
-                    labels: {
-                        style: {
-                            colors: newLabelColor
-                        }
-                    },
-                    grid: {
-                        borderColor: newGridColor
-                    }
-                },
-                tooltip: {
-                    theme: newChartTheme
-                }
-            });
-        });
+        window.dispatchEvent(new CustomEvent('themeChanged', {
+            detail: { theme }
+        }));
     }
 
     function toggleTheme() {

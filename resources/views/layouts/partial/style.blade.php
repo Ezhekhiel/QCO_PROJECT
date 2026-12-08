@@ -122,13 +122,6 @@
         transform: rotateY(180deg);
     }
 
-    .alert {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 9999;
-    }
-
     /* Dropdown export menu jadi dark */
     .apexcharts-menu-item {
         background: #1f1f1f !important;

@@ -937,6 +937,8 @@
         // ==========================================
         let chartElement = document.querySelector("#qcoDonutChart");
 
+        const isDarkTheme = document.body.getAttribute('data-bs-theme') === 'dark';
+
         if (chartElement) {
             let preparedVal = Number(dataQCO.completion);
             if (!Number.isFinite(preparedVal)) preparedVal = 0;
@@ -952,7 +954,7 @@
                     background: 'transparent'
                 },
                 labels: ['Prepared', 'Unprepared'],
-                colors: ['#0d6efd', '#e9ecef'],
+                colors: ['#0d6efd', isDarkTheme ? '#334155' : '#e9ecef'],
                 plotOptions: {
                     pie: {
                         donut: {
@@ -963,14 +965,14 @@
                                     show: true,
                                     fontSize: '12px',
                                     fontWeight: '600',
-                                    color: '#6c757d',
+                                    color: isDarkTheme ? '#94a3b8' : '#6c757d',
                                     offsetY: -6
                                 },
                                 value: {
                                     show: true,
                                     fontSize: '20px',
                                     fontWeight: '700',
-                                    color: '#212529',
+                                    color: isDarkTheme ? '#f1f5f9' : '#212529',
                                     offsetY: 6,
                                     formatter: function(val) {
                                         let num = Number(val);
@@ -980,7 +982,7 @@
                                 total: {
                                     show: true,
                                     label: 'Completion',
-                                    color: '#6c757d',
+                                    color: isDarkTheme ? '#94a3b8' : '#6c757d',
                                     fontSize: '12px',
                                     formatter: function() {
                                         return Math.round(preparedVal) + '%';
@@ -996,12 +998,18 @@
                 legend: {
                     position: 'bottom',
                     horizontalAlign: 'center',
-                    fontSize: '12px'
+                    fontSize: '12px',
+                    labels: {
+                        colors: isDarkTheme ? '#cbd5e1' : '#334155'
+                    }
                 },
                 stroke: {
                     show: true,
-                    colors: ['#ffffff'],
+                    colors: [isDarkTheme ? '#111827' : '#ffffff'],
                     width: 3
+                },
+                tooltip: {
+                    theme: isDarkTheme ? 'dark' : 'light'
                 },
                 noData: {
                     text: 'No Data Available'
@@ -1039,6 +1047,7 @@
                     type: 'bar',
                     height: 280,
                     fontFamily: 'inherit',
+                    background: 'transparent',
                     toolbar: {
                         show: false
                     }
@@ -1088,7 +1097,8 @@
                     labels: {
                         rotate: -45,
                         style: {
-                            fontSize: '10px'
+                            fontSize: '10px',
+                            colors: isDarkTheme ? '#cbd5e1' : '#475569'
                         }
                     }
                 },
@@ -1097,6 +1107,9 @@
                     max: 110,
                     tickAmount: 4,
                     labels: {
+                        style: {
+                            colors: isDarkTheme ? '#cbd5e1' : '#475569'
+                        },
                         formatter: function(val) {
                             let num = Number(val);
                             return (Number.isFinite(num) ? Math.round(num) : 0) + '%';
@@ -1104,11 +1117,11 @@
                     }
                 },
                 grid: {
-                    borderColor: '#e9ecef',
+                    borderColor: isDarkTheme ? '#334155' : '#e9ecef',
                     strokeDashArray: 4
                 },
                 tooltip: {
-                    theme: 'light',
+                    theme: isDarkTheme ? 'dark' : 'light',
                     y: {
                         formatter: function(val) {
                             let num = Number(val);
@@ -1125,6 +1138,60 @@
             window._qcoBarChartInstance_ = barChart;
             await barChart.render();
         }
+    }
+
+    if (!window._qcoThemeListenerBound) {
+        window._qcoThemeListenerBound = true;
+        window.addEventListener('themeChanged', function(e) {
+            const isDark = e?.detail?.theme === 'dark';
+
+            if (window._qcoChartInstance_) {
+                window._qcoChartInstance_.updateOptions({
+                    colors: ['#0d6efd', isDark ? '#334155' : '#e9ecef'],
+                    plotOptions: {
+                        pie: {
+                            donut: {
+                                labels: {
+                                    name: { color: isDark ? '#94a3b8' : '#6c757d' },
+                                    value: { color: isDark ? '#f1f5f9' : '#212529' },
+                                    total: { color: isDark ? '#94a3b8' : '#6c757d' }
+                                }
+                            }
+                        }
+                    },
+                    legend: {
+                        labels: { colors: isDark ? '#cbd5e1' : '#334155' }
+                    },
+                    stroke: {
+                        colors: [isDark ? '#111827' : '#ffffff']
+                    },
+                    tooltip: {
+                        theme: isDark ? 'dark' : 'light'
+                    }
+                }, false, false);
+            }
+
+            if (window._qcoBarChartInstance_) {
+                window._qcoBarChartInstance_.updateOptions({
+                    xaxis: {
+                        labels: {
+                            style: { colors: isDark ? '#cbd5e1' : '#475569' }
+                        }
+                    },
+                    yaxis: {
+                        labels: {
+                            style: { colors: isDark ? '#cbd5e1' : '#475569' }
+                        }
+                    },
+                    grid: {
+                        borderColor: isDark ? '#334155' : '#e9ecef'
+                    },
+                    tooltip: {
+                        theme: isDark ? 'dark' : 'light'
+                    }
+                }, false, false);
+            }
+        });
     }
     // 1. Handle saat user memilih file (Akumulasi & Auto-Check)
     document.addEventListener('DOMContentLoaded', function() {
@@ -1381,4 +1448,275 @@
 
         clearBtn?.addEventListener('click', clearSelection);
     });
+</script>
+
+<script>
+    (function() {
+        const reportingData = @json($reporting ?? []);
+        let reportChartsRendered = false;
+        window._qcoReportCharts_ = [];
+
+        function getThemeColors() {
+            const isDark = document.body.getAttribute('data-bs-theme') === 'dark';
+            return {
+                isDark,
+                mode: isDark ? 'dark' : 'light',
+                labelColor: isDark ? '#cbd5e1' : '#475569',
+                strongColor: isDark ? '#f8fafc' : '#0f172a',
+                gridColor: isDark ? '#334155' : '#e2e8f0',
+                strokeColor: isDark ? '#0d1526' : '#ffffff',
+            };
+        }
+
+        function destroyReportCharts() {
+            (window._qcoReportCharts_ || []).forEach(c => {
+                try {
+                    c.destroy();
+                } catch (e) {}
+            });
+            window._qcoReportCharts_ = [];
+        }
+
+        function renderReportingCharts() {
+            if (typeof window.ApexCharts === 'undefined') return;
+            destroyReportCharts();
+
+            const t = getThemeColors();
+            const depts = reportingData.departments || [];
+            const deptNames = depts.map(d => d.name);
+
+            // 1. Kelengkapan Preparation per Department
+            const el1 = document.querySelector('#reportDeptCompletionChart');
+            if (el1) {
+                const chart1 = new ApexCharts(el1, {
+                    series: [{
+                        name: 'Kelengkapan',
+                        data: depts.map(d => Number(d.completion_pct) || 0)
+                    }],
+                    chart: {
+                        type: 'bar',
+                        height: 270,
+                        background: 'transparent',
+                        fontFamily: 'inherit',
+                        toolbar: { show: false }
+                    },
+                    plotOptions: {
+                        bar: {
+                            borderRadius: 6,
+                            columnWidth: '48%',
+                            distributed: true
+                        }
+                    },
+                    colors: [function({ value }) {
+                        const num = Number(value) || 0;
+                        if (num >= 90) return '#10b981';
+                        if (num >= 60) return '#f59e0b';
+                        return '#ef4444';
+                    }],
+                    legend: { show: false },
+                    dataLabels: {
+                        enabled: true,
+                        formatter: val => Math.round(Number(val) || 0) + '%',
+                        style: { fontSize: '11px', fontWeight: 700, colors: ['#ffffff'] }
+                    },
+                    xaxis: {
+                        categories: deptNames,
+                        labels: { style: { colors: t.labelColor, fontSize: '11px' } }
+                    },
+                    yaxis: {
+                        min: 0,
+                        max: 100,
+                        labels: {
+                            style: { colors: t.labelColor },
+                            formatter: val => Math.round(Number(val) || 0) + '%'
+                        }
+                    },
+                    grid: { borderColor: t.gridColor, strokeDashArray: 4 },
+                    tooltip: {
+                        theme: t.mode,
+                        y: {
+                            formatter: function(val, { dataPointIndex }) {
+                                const row = depts[dataPointIndex];
+                                if (!row) return val + '%';
+                                return `${val}% (${row.completed_items}/${row.total_items} item)`;
+                            }
+                        }
+                    },
+                    noData: { text: 'Belum ada data' }
+                });
+                chart1.render();
+                window._qcoReportCharts_.push(chart1);
+            }
+
+            // 2. Ketepatan Waktu Preparation (<= H-3) per Department
+            const el2 = document.querySelector('#reportDeptTimelinessChart');
+            if (el2) {
+                const chart2 = new ApexCharts(el2, {
+                    series: [
+                        { name: 'On Time (<= H-3)', data: depts.map(d => Number(d.on_time) || 0) },
+                        { name: 'Terlambat / Overdue', data: depts.map(d => Number(d.total_late) || 0) },
+                        { name: 'Pending (Belum H-3)', data: depts.map(d => Number(d.pending) || 0) }
+                    ],
+                    chart: {
+                        type: 'bar',
+                        height: 270,
+                        stacked: true,
+                        background: 'transparent',
+                        fontFamily: 'inherit',
+                        toolbar: { show: false }
+                    },
+                    colors: ['#10b981', '#ef4444', '#64748b'],
+                    plotOptions: {
+                        bar: { borderRadius: 4, columnWidth: '50%' }
+                    },
+                    dataLabels: {
+                        enabled: true,
+                        formatter: val => (Number(val) > 0 ? val : '')
+                    },
+                    xaxis: {
+                        categories: deptNames,
+                        labels: { style: { colors: t.labelColor, fontSize: '11px' } }
+                    },
+                    yaxis: {
+                        labels: {
+                            style: { colors: t.labelColor },
+                            formatter: val => Math.round(Number(val) || 0)
+                        }
+                    },
+                    legend: {
+                        position: 'bottom',
+                        labels: { colors: t.labelColor }
+                    },
+                    grid: { borderColor: t.gridColor, strokeDashArray: 4 },
+                    tooltip: { theme: t.mode },
+                    noData: { text: 'Belum ada data' }
+                });
+                chart2.render();
+                window._qcoReportCharts_.push(chart2);
+            }
+
+            // 3. Performa Inisiasi Planner (H-7 / H-3 / Alert <= H-2)
+            const planner = reportingData.kpi3_planner_initiation || {};
+            const el3 = document.querySelector('#reportPlannerInitChart');
+            if (el3) {
+                const chart3 = new ApexCharts(el3, {
+                    series: [
+                        Number(planner.ideal) || 0,
+                        Number(planner.acceptable) || 0,
+                        Number(planner.alert) || 0
+                    ],
+                    labels: ['Ideal (>= H-7)', 'Batas (H-6..H-3)', 'Alert (<= H-2)'],
+                    chart: {
+                        type: 'donut',
+                        height: 230,
+                        background: 'transparent',
+                        fontFamily: 'inherit'
+                    },
+                    colors: ['#10b981', '#38bdf8', '#ef4444'],
+                    stroke: { colors: [t.strokeColor], width: 2 },
+                    plotOptions: {
+                        pie: {
+                            donut: {
+                                size: '72%',
+                                labels: {
+                                    show: true,
+                                    name: { color: t.labelColor, fontSize: '11px' },
+                                    value: { color: t.strongColor, fontSize: '18px', fontWeight: 700 },
+                                    total: {
+                                        show: true,
+                                        label: '>= H-3',
+                                        color: t.labelColor,
+                                        formatter: () => (planner.compliant_pct ?? 0) + '%'
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    legend: {
+                        position: 'bottom',
+                        fontSize: '11px',
+                        labels: { colors: t.labelColor }
+                    },
+                    tooltip: { theme: t.mode },
+                    noData: { text: 'Belum ada data' }
+                });
+                chart3.render();
+                window._qcoReportCharts_.push(chart3);
+            }
+
+            // 4. Performa Department Produksi Input Aktual Change Over
+            const prod = reportingData.kpi4_production_actual || {};
+            const el4 = document.querySelector('#reportProdActualChart');
+            if (el4) {
+                const chart4 = new ApexCharts(el4, {
+                    series: [
+                        Number(prod.on_time_h0) || 0,
+                        Number(prod.within_h1) || 0,
+                        Number(prod.late_input) || 0,
+                        Number(prod.missing_due) || 0,
+                        Number(prod.upcoming) || 0
+                    ],
+                    labels: ['Hari H (H+0)', 'H+1', 'Terlambat (>H+1)', 'Belum Input', 'Belum Jadwal'],
+                    chart: {
+                        type: 'donut',
+                        height: 230,
+                        background: 'transparent',
+                        fontFamily: 'inherit'
+                    },
+                    colors: ['#10b981', '#38bdf8', '#f59e0b', '#ef4444', '#64748b'],
+                    stroke: { colors: [t.strokeColor], width: 2 },
+                    plotOptions: {
+                        pie: {
+                            donut: {
+                                size: '72%',
+                                labels: {
+                                    show: true,
+                                    name: { color: t.labelColor, fontSize: '11px' },
+                                    value: { color: t.strongColor, fontSize: '18px', fontWeight: 700 },
+                                    total: {
+                                        show: true,
+                                        label: 'Terinput',
+                                        color: t.labelColor,
+                                        formatter: () => (prod.compliance_pct ?? 0) + '%'
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    legend: {
+                        position: 'bottom',
+                        fontSize: '11px',
+                        labels: { colors: t.labelColor }
+                    },
+                    tooltip: { theme: t.mode },
+                    noData: { text: 'Belum ada data' }
+                });
+                chart4.render();
+                window._qcoReportCharts_.push(chart4);
+            }
+
+            reportChartsRendered = true;
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const reportTabBtn = document.getElementById('reporting-tab');
+            if (reportTabBtn) {
+                reportTabBtn.addEventListener('shown.bs.tab', function() {
+                    if (!reportChartsRendered) {
+                        renderReportingCharts();
+                    } else {
+                        (window._qcoReportCharts_ || []).forEach(c => {
+                            try { c.resize(); } catch (e) {}
+                        });
+                    }
+                });
+            }
+
+            window.addEventListener('themeChanged', function() {
+                if (reportChartsRendered) {
+                    renderReportingCharts();
+                }
+            });
+        });
+    })();
 </script>

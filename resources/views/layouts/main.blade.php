@@ -10,8 +10,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <!--begin::Accessibility Meta Tags-->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-    <meta name="color-scheme" content="light" />
-    <meta name="supported-color-schemes" content="light" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="supported-color-schemes" content="dark light" />
     <meta name="theme-color" content="#007bff" />
     <!--end::Accessibility Meta Tags-->
     <!--begin::Primary Meta Tags-->
@@ -31,7 +31,8 @@
     @include('layouts.partial.style')
 </head>
 
-<body class="layout-fixed sidebar-expand-lg sidebar-mini sidebar-collapse">
+<body class="layout-fixed sidebar-expand-lg sidebar-mini sidebar-collapse iot-dark-page"
+    data-bs-theme="dark" data-iot-preset="@yield('iot_preset', 'midnight')">
     <div class="app-wrapper">
         @include('layouts.partial.sidebar')
         @include('layouts.partial.header')

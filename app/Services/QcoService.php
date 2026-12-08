@@ -64,7 +64,11 @@ class QcoService {
             } else {
                 if ($noPreparation == true) {
                     $now = now();
-                    $qco->update(['completion' => 100, 'completion_date' => $now->format('Y-m-d H:i:s')]);
+                    $qco->update([
+                        'completion' => 100,
+                        'status' => 'DONE',
+                        'completion_date' => $now->format('Y-m-d H:i:s'),
+                    ]);
                     $kecuali_departement = $data['stage'] == "Mass Production" ? "DEVELOPMENT" : "PE";
                     $listIds = qco___preparation_list::whereDoesntHave('department', function ($query) use ($kecuali_departement) {
                         $query->where('nama', $kecuali_departement);
