@@ -64,9 +64,10 @@ class QcoApiController extends Controller
             ->orderBy('change_over_date')
             ->get();
 
-        if ($department === 'DEVELOPMENT') {
+        $isMaster = $user?->isMaster() ?? false;
+        if (!$isMaster && $department === 'DEVELOPMENT') {
             $qcoList = $qcoList->reject(fn ($item) => $item->stage === 'Mass Production')->values();
-        } elseif ($department === 'PE') {
+        } elseif (!$isMaster && $department === 'PE') {
             $qcoList = $qcoList->reject(fn ($item) => $item->stage === 'Production Trial')->values();
         }
 
@@ -236,18 +237,33 @@ class QcoApiController extends Controller
      */
     public function form(Request $request): JsonResponse
     {
-        $user = $request->user()->load('department');
+        $user = $request->user()->load(['department', 'role']);
         $data = $this->loadMonthlyQcoData($request, $user);
+        $isMaster = $user->isMaster();
 
-        $list = qco___preparation_list::where('department_id', $user->department_id)->get();
-        $totalMasterList = $list->count();
+        $list = $isMaster
+            ? qco___preparation_list::with('department')->orderBy('department_id')->get()
+            : qco___preparation_list::where('department_id', $user->department_id)->get();
 
-        $formattedQco = $data['qcoList']->map(function ($qco) use ($list, $totalMasterList) {
+        $formattedQco = $data['qcoList']->map(function ($qco) use ($list, $isMaster) {
+            $applicableList = $isMaster
+                ? $list->filter(function ($item) use ($qco) {
+                    $deptName = $item->department?->nama;
+                    if ($qco->stage === 'Mass Production' && $deptName === 'DEVELOPMENT') {
+                        return false;
+                    }
+                    if ($qco->stage !== 'Mass Production' && $deptName === 'PE') {
+                        return false;
+                    }
+                    return true;
+                })->values()
+                : $list;
+            $totalMasterList = $applicableList->count();
             $selectedIds = $qco->preparations->pluck('id_list')->unique();
-            $totalChecked = $list->filter(fn ($item) => $selectedIds->contains($item->id))->count();
+            $totalChecked = $applicableList->filter(fn ($item) => $selectedIds->contains($item->id))->count();
             $percentage = $totalMasterList > 0 ? round(($totalChecked / $totalMasterList) * 100, 2) : 0;
 
-            $listChecklist = $list->map(function ($item) use ($selectedIds, $qco) {
+            $listChecklist = $applicableList->map(function ($item) use ($selectedIds, $qco) {
                 $matchedPrep = $qco->preparations->firstWhere('id_list', $item->id);
 
                 return [
@@ -641,8 +657,8 @@ class QcoApiController extends Controller
      */
     public function updateValidation(Request $request, $id): JsonResponse
     {
-        $user = $request->user()->load('department');
-        if (!$user->department || $user->department->nama !== 'PRODUCTION') {
+        $user = $request->user()->load(['department', 'role']);
+        if (!$user->isMaster() && (!$user->department || $user->department->nama !== 'PRODUCTION')) {
             return response()->json([
                 'success' => false,
                 'message' => 'Hanya department PRODUCTION yang bisa update status validation.',

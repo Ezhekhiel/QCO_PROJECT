@@ -14,6 +14,7 @@
                                     <label for="pilihRole" class="form-label">Pilih Hak Akses (Role)</label>
                                     <select class="form-select" id="pilihRole" name="role">
                                         <option selected disabled value="">-- Pilih Role --</option>
+                                        <option value="Master">Master</option>
                                         <option value="Director">Director</option>
                                         <option value="Manager">Manager</option>
                                         <option value="Assistant Manager">Assistant Manager</option>
@@ -78,6 +79,7 @@
                             <label for="edit_pilihRole" class="form-label">Pilih Hak Akses (Role)</label>
                             <select class="form-select" id="edit_pilihRole" name="role">
                                 <option selected disabled value="">-- Pilih Role --</option>
+                                <option value="Master">Master</option>
                                 <option value="Manager">Manager</option>
                                 <option value="Chief">Chief</option>
                                 <option value="Supervisor">Supervisor</option>

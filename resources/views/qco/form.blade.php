@@ -38,10 +38,8 @@
         <div class="container-fluid">
             <div class="row">
                 @php
-                    $isPlanner = false;
-                    if (Auth::check() && Auth::user()->department && Auth::user()->department->nama == 'PLANNER') {
-                        $isPlanner = true;
-                    }
+                    $isMaster = Auth::check() && Auth::user()->isMaster();
+                    $isPlanner = $isMaster || (Auth::check() && Auth::user()->department && Auth::user()->department->nama == 'PLANNER');
                 @endphp
 
                 {{-- Form Input Horizontal Compact (Hanya untuk PLANNER, di atas agar kalender & agenda tetap 12 kolom penuh) --}}

@@ -97,14 +97,9 @@
         </div>
     </div>
     @php
-        $isProduction = false;
-        $isPlanner = false;
-        if (Auth::check() && Auth::user()->department && Auth::user()->department->nama == 'PRODUCTION') {
-            $isProduction = true;
-        }
-        if (Auth::check() && Auth::user()->department && Auth::user()->department->nama == 'PLANNER') {
-            $isPlanner = true;
-        }
+        $isMaster = Auth::check() && Auth::user()->isMaster();
+        $isProduction = $isMaster || (Auth::check() && Auth::user()->department && Auth::user()->department->nama == 'PRODUCTION');
+        $isPlanner = $isMaster || (Auth::check() && Auth::user()->department && Auth::user()->department->nama == 'PLANNER');
     @endphp
 
     <div class="app-content">
@@ -198,7 +193,7 @@
                                 </button>
                             </li>
                             @auth
-                                @if (Auth::user()->department && Auth::user()->department->nama == 'LEAN')
+                                @if ($isMaster || (Auth::user()->department && Auth::user()->department->nama == 'LEAN'))
                                     <li class="nav-item" role="presentation">
                                         <button class="nav-link font-weight-bold" id="master-tab" data-bs-toggle="tab"
                                             data-bs-target="#master-content" type="button" role="tab"
@@ -701,7 +696,7 @@
 
                             <!-- TAB 2: PLAN MASTER CONTENT -->
                             @auth
-                                @if (Auth::user()->department && Auth::user()->department->nama == 'LEAN')
+                                @if ($isMaster || (Auth::user()->department && Auth::user()->department->nama == 'LEAN'))
                                     <div class="tab-pane fade" id="master-content" role="tabpanel"
                                         aria-labelledby="master-tab">
                                         <div class="table-responsive">

@@ -20,6 +20,7 @@
 
         $userDept = Auth::user()->department->nama ?? null;
         $userNik = (string) (Auth::user()->nik ?? '');
+        $isMaster = Auth::check() && Auth::user()->isMaster();
     @endphp
 
     <div class="app-content-header py-3">
@@ -156,7 +157,7 @@
                     </a>
                 </div>
 
-                @if ($userDept !== 'PRODUCTION')
+                @if ($isMaster || $userDept !== 'PRODUCTION')
                     <div class="col-12 col-sm-6 col-lg-4">
                         <a href="{{ url('QCO/Form') }}" class="card iot-module-card shadow-sm">
                             <div class="iot-module-bar grad-emerald"></div>
@@ -174,7 +175,7 @@
                     </div>
                 @endif
 
-                @if ($userDept === 'LEAN')
+                @if ($isMaster || $userDept === 'LEAN')
                     <div class="col-12 col-sm-6 col-lg-4">
                         <a href="{{ url('/cell-info') }}" class="card iot-module-card shadow-sm">
                             <div class="iot-module-bar grad-teal"></div>
@@ -226,12 +227,12 @@
             </div>
 
             {{-- 4. Quick Management & Utilities --}}
-            @if ($userDept === 'LEAN' || $userNik === '187225')
+            @if ($isMaster || $userDept === 'LEAN' || $userNik === '187225')
                 <div class="iot-section-label">
                     <i class="bi bi-sliders text-info"></i> Quick Management &amp; Utilities
                 </div>
                 <div class="row g-2 g-md-3">
-                    @if ($userDept === 'LEAN')
+                    @if ($isMaster || $userDept === 'LEAN')
                         <div class="col-6 col-md-4 col-lg">
                             <a href="{{ url('/register') }}" class="iot-util-chip">
                                 <i class="bi bi-person-plus-fill text-info"></i>
@@ -244,12 +245,14 @@
                                 <span>Departments</span>
                             </a>
                         </div>
-                        <div class="col-6 col-md-4 col-lg">
-                            <a href="{{ url('roles') }}" class="iot-util-chip">
-                                <i class="bi bi-shield-lock-fill text-warning"></i>
-                                <span>Roles</span>
-                            </a>
-                        </div>
+                        @if ($userNik === '187225')
+                            <div class="col-6 col-md-4 col-lg">
+                                <a href="{{ url('roles') }}" class="iot-util-chip">
+                                    <i class="bi bi-shield-lock-fill text-warning"></i>
+                                    <span>Roles</span>
+                                </a>
+                            </div>
+                        @endif
                     @endif
                     @if ($userNik === '187225')
                         <div class="col-6 col-md-6 col-lg">

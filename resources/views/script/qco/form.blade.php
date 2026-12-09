@@ -265,6 +265,13 @@
 
             $.each(window.globalData.listPreparation, function(index, value) {
                 rowFilesMap[index] = [];
+                const itemDeptName = value?.department?.nama || '';
+                if (dataSelection?.stage === 'Mass Production' && itemDeptName === 'DEVELOPMENT') {
+                    return true;
+                }
+                if (dataSelection?.stage && dataSelection.stage !== 'Mass Production' && itemDeptName === 'PE') {
+                    return true;
+                }
                 let isAlreadySubmitted = submittedListIds.includes(value.id);
                 const matchedPrep = preparationsArray.find(prep => prep.id_list == value.id);
 
@@ -340,7 +347,7 @@
                                     <input type="checkbox" class="custom-control-input checkbox-item"
                                         name="${nameAttr}" value="${value.id}" id="list-${value.id}" data-index="${index}" ${disabledAttr}>
                                     <label class="custom-control-label font-weight-bold ${textColor}" for="list-${value.id}">
-                                        ${value.list}
+                                        ${itemDeptName ? `<span class="badge bg-info text-dark me-1">${$('<div>').text(itemDeptName).html()}</span>` : ''}${value.list}
                                     </label>
                                 </div>
                                 ${badgeText ? '<div class="mt-2">' + badgeText + '</div>' : ''}

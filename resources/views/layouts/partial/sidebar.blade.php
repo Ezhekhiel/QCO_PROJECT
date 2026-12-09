@@ -22,6 +22,10 @@
             <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="navigation"
                 aria-label="Main navigation" data-accordion="false" id="navigation">
                 @auth
+                    @php
+                        $isMasterUser = Auth::user()->isMaster();
+                        $sidebarDept = Auth::user()->department?->nama;
+                    @endphp
                     <li class="nav-item">
                         <a href="#" class="nav-link">
                             <i class="nav-icon bi bi-hdd-network"></i>
@@ -37,7 +41,7 @@
                                     <p>Dashboard QCO</p>
                                 </a>
                             </li>
-                            @if (Auth::user()->department && Auth::user()->department->nama != 'PRODUCTION')
+                            @if ($isMasterUser || ($sidebarDept && $sidebarDept != 'PRODUCTION'))
                                 <li class="nav-item">
                                     <a href="{{ url('QCO/Form') }}" class="nav-link">
                                         <i class="nav-icon bi bi-circle"></i>
@@ -47,8 +51,7 @@
                             @endif
                         </ul>
                     </li>
-                    {{-- Pastikan relasi department ada dan namanya PLANNER -- --}}
-                    @if (Auth::user()->department && Auth::user()->department->nama == 'LEAN')
+                    @if ($isMasterUser || $sidebarDept == 'LEAN')
                         <li class="nav-item">
                             <a href="#" class="nav-link">
                                 <i class="nav-icon bi bi-person-fill"></i>
@@ -70,12 +73,14 @@
                                         <p>Department</p>
                                     </a>
                                 </li>
-                                <li class="nav-item">
-                                    <a href="{{ url('roles') }}" class="nav-link">
-                                        <i class="nav-icon bi bi-circle"></i>
-                                        <p>Roles</p>
-                                    </a>
-                                </li>
+                                @if ((string) Auth::user()->nik === '187225')
+                                    <li class="nav-item">
+                                        <a href="{{ url('roles') }}" class="nav-link">
+                                            <i class="nav-icon bi bi-circle"></i>
+                                            <p>Roles</p>
+                                        </a>
+                                    </li>
+                                @endif
                             </ul>
                         </li>
 

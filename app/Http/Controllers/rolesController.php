@@ -9,11 +9,26 @@ use App\Models\Role;
 
 class rolesController extends Controller
 {
-    public function index() {
+    private function authorizeRoleOwner(Request $request): void
+    {
+        if ((string) $request->user()?->nik !== '187225') {
+            if ($request->expectsJson()) {
+                abort(response()->json([
+                    'success' => false,
+                    'message' => 'Akses ditolak. Hanya NIK 187225 yang dapat mengelola role.',
+                ], 403));
+            }
+            abort(403, 'Akses ditolak. Hanya NIK 187225 yang dapat mengelola role.');
+        }
+    }
+
+    public function index(Request $request) {
+        $this->authorizeRoleOwner($request);
         $department = department::get();
         return view('auth.roles',['department'=>$department]);
     }
-    public function main() {
+    public function main(Request $request) {
+        $this->authorizeRoleOwner($request);
         $role = Role::with('department')->get();
          return response()->json([
                 'success' => true,
@@ -21,6 +36,7 @@ class rolesController extends Controller
             ]);
     }
     public function store(Request $request) {
+        $this->authorizeRoleOwner($request);
         // 1. Validasi input dari form
         $request->validate([
             'role'          => 'required|string|max:255',
@@ -32,10 +48,15 @@ class rolesController extends Controller
         ]);
 
         try {
-            $role = Role::firstOrCreate([
-                'name'          => $request->role,
-                'department_id' => $request->department_id,
-            ]);
+            $role = Role::firstOrCreate(
+                [
+                    'name' => $request->role,
+                    'department_id' => $request->department_id,
+                ],
+                [
+                    'is_master' => strtolower(trim((string) $request->role)) === 'master',
+                ]
+            );
 
             if (!$role->wasRecentlyCreated) {
                 return response()->json([
@@ -61,10 +82,17 @@ class rolesController extends Controller
             ], 500);
         }
     }
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        $this->authorizeRoleOwner($request);
         try {
             $role = Role::findOrFail($id);
+            if ($role->is_master) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Role Master utama tidak dapat dihapus!'
+                ], 403);
+            }
             $role->delete();
 
             return response()->json([
@@ -78,8 +106,9 @@ class rolesController extends Controller
             ], 500);
         }
     }
-    public function edit($id)
+    public function edit(Request $request, $id)
     {
+        $this->authorizeRoleOwner($request);
         $role = Role::findOrFail($id);
         return response()->json([
             'success' => true,
@@ -90,20 +119,18 @@ class rolesController extends Controller
     // 2. Memproses update data ke database
     public function update(Request $request, $id)
     {
-        // $request->validate([
-        //     'role'          => 'required|string|max:255',
-        //     'department_id' => 'required|exists:department,id',
-        // ], [
-        //     'role.required'          => 'Pilihan hak akses (role) wajib diisi.',
-        //     'department_id.required' => 'Pilihan departemen wajib diisi.',
-        //     'department_id.exists'   => 'Departemen yang dipilih tidak valid.',
-        // ]);
+        $this->authorizeRoleOwner($request);
+        $request->validate([
+            'role'          => 'required|string|max:255',
+            'department_id' => 'required|exists:departments,id',
+        ]);
 
         try {
             $role = Role::findOrFail($id);
             $role->update([
                 'name'          => $request->role,
                 'department_id' => $request->department_id,
+                'is_master'     => strtolower(trim((string) $request->role)) === 'master',
             ]);
 
             return response()->json([

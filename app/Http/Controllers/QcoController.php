@@ -23,8 +23,9 @@ class QcoController extends Controller
     {
             // Ambil data user yang sedang login
         $user = Auth::user();
-        $user->load('department');
-        $department = $user->department->nama;
+        $user->load(['department', 'role']);
+        $department = $user->department?->nama;
+        $isMaster = $user->isMaster();
         // Cek manual department_id (misal: hanya departemen dengan ID 1 yang boleh akses)
         $selectedCells = $request->input('cell', []);
 
@@ -44,33 +45,46 @@ class QcoController extends Controller
                         return $query->whereIn('cell', $selectedCells);
                     })
                 ->get();
-        // 2. Filter / buang data berdasarkan department dan stage-nya
-        if ($department === 'DEVELOPMENT') {
+        // 2. Filter / buang data berdasarkan department dan stage-nya (Master melihat semua stage)
+        if (!$isMaster && $department === 'DEVELOPMENT') {
             $qcoList = $qcoList->reject(function ($item) {
                 return $item->stage === 'Mass Production';
             });
         }
 
-        if ($department === 'PE') {
+        if (!$isMaster && $department === 'PE') {
             $qcoList = $qcoList->reject(function ($item) {
                 return $item->stage === 'Production Trial';
             });
         }
 
-        $list = qco___preparation_list::where('department_id',$user->department_id)->get();
+        $list = $isMaster
+            ? qco___preparation_list::with('department')->orderBy('department_id')->get()
+            : qco___preparation_list::where('department_id', $user->department_id)->get();
 
-       // 1. Asumsikan variabel $list berisi master data seluruh checklist (misal: List::all())
-        $totalMasterList = $list->count();
+        // Tambahkan perhitungan persentase ke setiap objek di dalam $qcoList
+        $qcoList = $qcoList->map(function ($qco) use ($list, $isMaster) {
+            $applicableList = $isMaster
+                ? $list->filter(function ($item) use ($qco) {
+                    $deptName = $item->department?->nama;
+                    if ($qco->stage === 'Mass Production' && $deptName === 'DEVELOPMENT') {
+                        return false;
+                    }
+                    if ($qco->stage !== 'Mass Production' && $deptName === 'PE') {
+                        return false;
+                    }
+                    return true;
+                })->values()
+                : $list;
 
-        // 2. Tambahkan perhitungan persentase ke setiap objek di dalam $qcoList
-        $qcoList = $qcoList->map(function ($qco) use ($list, $totalMasterList) {
+            $totalMasterList = $applicableList->count();
             $selectedIds = $qco->preparations->pluck('id_list')->unique();
-            $totalChecked = $list->filter(function ($item) use ($selectedIds) {
+            $totalChecked = $applicableList->filter(function ($item) use ($selectedIds) {
                 return $selectedIds->contains($item->id);
             })->count();
             $percentage = $totalMasterList > 0 ? ($totalChecked / $totalMasterList) * 100 : 0;
             $qco->percent_checklist = round($percentage, 2);
-            $qco->list_checklist = $list->map(function ($item) use ($selectedIds) {
+            $qco->list_checklist = $applicableList->map(function ($item) use ($selectedIds) {
                 $item->is_checked = $selectedIds->contains($item->id);
                 return $item;
             });

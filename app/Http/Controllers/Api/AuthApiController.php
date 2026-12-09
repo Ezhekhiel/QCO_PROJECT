@@ -87,7 +87,9 @@ class AuthApiController extends Controller
      */
     private function formatUser(User $user): array
     {
+        $user->loadMissing(['department', 'role']);
         $deptName = $user->department?->nama;
+        $isMaster = $user->isMaster();
 
         return [
             'id' => $user->id,
@@ -98,10 +100,12 @@ class AuthApiController extends Controller
             'department_name' => $deptName,
             'role_id' => $user->role_id,
             'role_name' => $user->role?->name,
+            'is_master' => $isMaster,
             'permissions' => [
-                'is_planner' => $deptName === 'PLANNER',
-                'is_production' => $deptName === 'PRODUCTION',
-                'is_lean' => $deptName === 'LEAN',
+                'is_master' => $isMaster,
+                'is_planner' => $isMaster || $deptName === 'PLANNER',
+                'is_production' => $isMaster || $deptName === 'PRODUCTION',
+                'is_lean' => $isMaster || $deptName === 'LEAN',
                 'is_development' => $deptName === 'DEVELOPMENT',
                 'is_pe' => $deptName === 'PE',
             ],

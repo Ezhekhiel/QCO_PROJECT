@@ -858,7 +858,7 @@
                                     data-validation="${currentValidation}"
                                     data-remarks="${encodeURIComponent(currentRemarks)}"
                                     data-department="${encodeURIComponent(deptName)}"
-                                    data-checklist="${encodeURIComponent(item.list)}"
+                                    data-checklist="${encodeURIComponent(item.list)}">
                                     <i class="fas fa-edit me-1"></i> ${statusLabel}
                                 </button>
                             ` : `
@@ -942,74 +942,87 @@
         if (chartElement) {
             let preparedVal = Number(dataQCO.completion);
             if (!Number.isFinite(preparedVal)) preparedVal = 0;
-            preparedVal = Math.max(0, Math.min(100, preparedVal));
-            let unpreparedVal = 100 - preparedVal;
+            preparedVal = Math.max(0, Math.min(100, Math.round(preparedVal)));
+
+            let gaugeColor = preparedVal >= 100 ? '#10b981' : (preparedVal >= 50 ? '#38bdf8' : '#f59e0b');
+            let gaugeGradientTo = preparedVal >= 100 ? '#34d399' : (preparedVal >= 50 ? '#2563eb' : '#ef4444');
 
             let chartOptions = {
-                series: [preparedVal, unpreparedVal],
+                series: [preparedVal],
                 chart: {
-                    type: 'donut',
-                    height: 220,
+                    type: 'radialBar',
+                    height: 235,
                     fontFamily: 'inherit',
-                    background: 'transparent'
+                    background: 'transparent',
+                    sparkline: {
+                        enabled: true
+                    }
                 },
-                labels: ['Prepared', 'Unprepared'],
-                colors: ['#0d6efd', isDarkTheme ? '#334155' : '#e9ecef'],
+                colors: [gaugeColor],
                 plotOptions: {
-                    pie: {
-                        donut: {
-                            size: '80%',
-                            labels: {
+                    radialBar: {
+                        startAngle: -135,
+                        endAngle: 135,
+                        hollow: {
+                            size: '68%',
+                            background: 'transparent'
+                        },
+                        track: {
+                            background: isDarkTheme ? 'rgba(148, 163, 184, 0.16)' : '#e2e8f0',
+                            strokeWidth: '100%',
+                            dropShadow: {
+                                enabled: true,
+                                top: 2,
+                                left: 0,
+                                blur: 4,
+                                opacity: isDarkTheme ? 0.35 : 0.08
+                            }
+                        },
+                        dataLabels: {
+                            name: {
                                 show: true,
-                                name: {
-                                    show: true,
-                                    fontSize: '12px',
-                                    fontWeight: '600',
-                                    color: isDarkTheme ? '#94a3b8' : '#6c757d',
-                                    offsetY: -6
-                                },
-                                value: {
-                                    show: true,
-                                    fontSize: '20px',
-                                    fontWeight: '700',
-                                    color: isDarkTheme ? '#f1f5f9' : '#212529',
-                                    offsetY: 6,
-                                    formatter: function(val) {
-                                        let num = Number(val);
-                                        return (Number.isFinite(num) ? Math.round(num) : 0) + '%';
-                                    }
-                                },
-                                total: {
-                                    show: true,
-                                    label: 'Completion',
-                                    color: isDarkTheme ? '#94a3b8' : '#6c757d',
-                                    fontSize: '12px',
-                                    formatter: function() {
-                                        return Math.round(preparedVal) + '%';
-                                    }
+                                offsetY: 22,
+                                fontSize: '12px',
+                                fontWeight: '600',
+                                color: isDarkTheme ? '#94a3b8' : '#64748b'
+                            },
+                            value: {
+                                show: true,
+                                offsetY: -14,
+                                fontSize: '28px',
+                                fontWeight: '800',
+                                color: isDarkTheme ? '#f8fafc' : '#0f172a',
+                                formatter: function(val) {
+                                    let num = Number(val);
+                                    return (Number.isFinite(num) ? Math.round(num) : 0) + '%';
                                 }
                             }
                         }
                     }
                 },
-                dataLabels: {
-                    enabled: false
-                },
-                legend: {
-                    position: 'bottom',
-                    horizontalAlign: 'center',
-                    fontSize: '12px',
-                    labels: {
-                        colors: isDarkTheme ? '#cbd5e1' : '#334155'
+                fill: {
+                    type: 'gradient',
+                    gradient: {
+                        shade: isDarkTheme ? 'dark' : 'light',
+                        type: 'horizontal',
+                        shadeIntensity: 0.4,
+                        gradientToColors: [gaugeGradientTo],
+                        inverseColors: false,
+                        opacityFrom: 1,
+                        opacityTo: 1,
+                        stops: [0, 100]
                     }
                 },
                 stroke: {
-                    show: true,
-                    colors: [isDarkTheme ? '#111827' : '#ffffff'],
-                    width: 3
+                    lineCap: 'round'
                 },
+                labels: ['Completion'],
                 tooltip: {
-                    theme: isDarkTheme ? 'dark' : 'light'
+                    enabled: true,
+                    theme: isDarkTheme ? 'dark' : 'light',
+                    y: {
+                        formatter: val => `${Math.round(Number(val) || 0)}% Prepared`
+                    }
                 },
                 noData: {
                     text: 'No Data Available'
@@ -1147,23 +1160,16 @@
 
             if (window._qcoChartInstance_) {
                 window._qcoChartInstance_.updateOptions({
-                    colors: ['#0d6efd', isDark ? '#334155' : '#e9ecef'],
                     plotOptions: {
-                        pie: {
-                            donut: {
-                                labels: {
-                                    name: { color: isDark ? '#94a3b8' : '#6c757d' },
-                                    value: { color: isDark ? '#f1f5f9' : '#212529' },
-                                    total: { color: isDark ? '#94a3b8' : '#6c757d' }
-                                }
+                        radialBar: {
+                            track: {
+                                background: isDark ? 'rgba(148, 163, 184, 0.16)' : '#e2e8f0'
+                            },
+                            dataLabels: {
+                                name: { color: isDark ? '#94a3b8' : '#64748b' },
+                                value: { color: isDark ? '#f8fafc' : '#0f172a' }
                             }
                         }
-                    },
-                    legend: {
-                        labels: { colors: isDark ? '#cbd5e1' : '#334155' }
-                    },
-                    stroke: {
-                        colors: [isDark ? '#111827' : '#ffffff']
                     },
                     tooltip: {
                         theme: isDark ? 'dark' : 'light'
@@ -1502,8 +1508,9 @@
                     },
                     plotOptions: {
                         bar: {
-                            borderRadius: 6,
-                            columnWidth: '48%',
+                            borderRadius: 8,
+                            borderRadiusApplication: 'end',
+                            columnWidth: '46%',
                             distributed: true
                         }
                     },
@@ -1513,6 +1520,17 @@
                         if (num >= 60) return '#f59e0b';
                         return '#ef4444';
                     }],
+                    fill: {
+                        type: 'gradient',
+                        gradient: {
+                            shade: t.isDark ? 'dark' : 'light',
+                            type: 'vertical',
+                            shadeIntensity: 0.3,
+                            opacityFrom: 0.98,
+                            opacityTo: 0.72,
+                            stops: [0, 100]
+                        }
+                    },
                     legend: { show: false },
                     dataLabels: {
                         enabled: true,
@@ -1521,7 +1539,9 @@
                     },
                     xaxis: {
                         categories: deptNames,
-                        labels: { style: { colors: t.labelColor, fontSize: '11px' } }
+                        axisBorder: { show: false },
+                        axisTicks: { show: false },
+                        labels: { style: { colors: t.labelColor, fontSize: '11px', fontWeight: 600 } }
                     },
                     yaxis: {
                         min: 0,
@@ -1567,7 +1587,7 @@
                     },
                     colors: ['#10b981', '#ef4444', '#64748b'],
                     plotOptions: {
-                        bar: { borderRadius: 4, columnWidth: '50%' }
+                        bar: { borderRadius: 6, columnWidth: '48%' }
                     },
                     dataLabels: {
                         enabled: true,
@@ -1575,7 +1595,9 @@
                     },
                     xaxis: {
                         categories: deptNames,
-                        labels: { style: { colors: t.labelColor, fontSize: '11px' } }
+                        axisBorder: { show: false },
+                        axisTicks: { show: false },
+                        labels: { style: { colors: t.labelColor, fontSize: '11px', fontWeight: 600 } }
                     },
                     yaxis: {
                         labels: {
@@ -1585,7 +1607,8 @@
                     },
                     legend: {
                         position: 'bottom',
-                        labels: { colors: t.labelColor }
+                        labels: { colors: t.labelColor },
+                        markers: { radius: 12 }
                     },
                     grid: { borderColor: t.gridColor, strokeDashArray: 4 },
                     tooltip: { theme: t.mode },
@@ -1595,101 +1618,177 @@
                 window._qcoReportCharts_.push(chart2);
             }
 
-            // 3. Performa Inisiasi Planner (H-7 / H-3 / Alert <= H-2)
+            // 3. Performa Inisiasi Planner (H-7 / H-3 / Alert <= H-2) - Ring Donut + Glow
             const planner = reportingData.kpi3_planner_initiation || {};
             const el3 = document.querySelector('#reportPlannerInitChart');
             if (el3) {
+                const pSeries = [
+                    Number(planner.ideal) || 0,
+                    Number(planner.acceptable) || 0,
+                    Number(planner.alert) || 0
+                ];
+                const hasPlannerData = pSeries.some(v => v > 0);
                 const chart3 = new ApexCharts(el3, {
-                    series: [
-                        Number(planner.ideal) || 0,
-                        Number(planner.acceptable) || 0,
-                        Number(planner.alert) || 0
-                    ],
-                    labels: ['Ideal (>= H-7)', 'Batas (H-6..H-3)', 'Alert (<= H-2)'],
+                    series: hasPlannerData ? pSeries : [1],
+                    labels: hasPlannerData
+                        ? ['Ideal (>= H-7)', 'Batas (H-6..H-3)', 'Alert (<= H-2)']
+                        : ['Belum ada data'],
                     chart: {
                         type: 'donut',
-                        height: 230,
+                        height: 245,
                         background: 'transparent',
-                        fontFamily: 'inherit'
+                        fontFamily: 'inherit',
+                        dropShadow: {
+                            enabled: true,
+                            top: 2,
+                            left: 0,
+                            blur: 8,
+                            opacity: t.isDark ? 0.35 : 0.12
+                        }
                     },
-                    colors: ['#10b981', '#38bdf8', '#ef4444'],
+                    colors: hasPlannerData
+                        ? ['#10b981', '#38bdf8', '#ef4444']
+                        : [t.isDark ? '#1e293b' : '#e2e8f0'],
+                    fill: {
+                        type: 'gradient',
+                        gradient: {
+                            shade: t.isDark ? 'dark' : 'light',
+                            shadeIntensity: 0.25,
+                            opacityFrom: 1,
+                            opacityTo: 0.88
+                        }
+                    },
                     stroke: { colors: [t.strokeColor], width: 2 },
+                    dataLabels: { enabled: false },
                     plotOptions: {
                         pie: {
+                            expandOnClick: false,
                             donut: {
-                                size: '72%',
+                                size: '76%',
                                 labels: {
                                     show: true,
-                                    name: { color: t.labelColor, fontSize: '11px' },
-                                    value: { color: t.strongColor, fontSize: '18px', fontWeight: 700 },
+                                    name: {
+                                        show: true,
+                                        offsetY: 18,
+                                        color: t.labelColor,
+                                        fontSize: '11px',
+                                        fontWeight: 600
+                                    },
+                                    value: {
+                                        show: true,
+                                        offsetY: -14,
+                                        color: t.strongColor,
+                                        fontSize: '24px',
+                                        fontWeight: 800,
+                                        formatter: val => (hasPlannerData ? `${val} QCO` : '0')
+                                    },
                                     total: {
                                         show: true,
-                                        label: '>= H-3',
+                                        showAlways: true,
+                                        label: 'Standar >= H-3',
                                         color: t.labelColor,
-                                        formatter: () => (planner.compliant_pct ?? 0) + '%'
+                                        fontSize: '11px',
+                                        formatter: () => `${planner.compliant_pct ?? 0}%`
                                     }
                                 }
                             }
                         }
                     },
-                    legend: {
-                        position: 'bottom',
-                        fontSize: '11px',
-                        labels: { colors: t.labelColor }
-                    },
-                    tooltip: { theme: t.mode },
-                    noData: { text: 'Belum ada data' }
+                    legend: { show: false },
+                    tooltip: {
+                        enabled: hasPlannerData,
+                        theme: t.mode,
+                        y: { formatter: val => `${val} QCO` }
+                    }
                 });
                 chart3.render();
                 window._qcoReportCharts_.push(chart3);
             }
 
-            // 4. Performa Department Produksi Input Aktual Change Over
+            // 4. Performa Department Produksi Input Aktual Change Over - Ring Donut + Glow
             const prod = reportingData.kpi4_production_actual || {};
             const el4 = document.querySelector('#reportProdActualChart');
             if (el4) {
+                const prodSeries = [
+                    Number(prod.on_time_h0) || 0,
+                    Number(prod.within_h1) || 0,
+                    Number(prod.late_input) || 0,
+                    Number(prod.missing_due) || 0,
+                    Number(prod.upcoming) || 0
+                ];
+                const hasProdData = prodSeries.some(v => v > 0);
                 const chart4 = new ApexCharts(el4, {
-                    series: [
-                        Number(prod.on_time_h0) || 0,
-                        Number(prod.within_h1) || 0,
-                        Number(prod.late_input) || 0,
-                        Number(prod.missing_due) || 0,
-                        Number(prod.upcoming) || 0
-                    ],
-                    labels: ['Hari H (H+0)', 'H+1', 'Terlambat (>H+1)', 'Belum Input', 'Belum Jadwal'],
+                    series: hasProdData ? prodSeries : [1],
+                    labels: hasProdData
+                        ? ['Hari H (H+0)', 'H+1', 'Terlambat (>H+1)', 'Belum Input', 'Belum Jadwal']
+                        : ['Belum ada data'],
                     chart: {
                         type: 'donut',
-                        height: 230,
+                        height: 245,
                         background: 'transparent',
-                        fontFamily: 'inherit'
+                        fontFamily: 'inherit',
+                        dropShadow: {
+                            enabled: true,
+                            top: 2,
+                            left: 0,
+                            blur: 8,
+                            opacity: t.isDark ? 0.35 : 0.12
+                        }
                     },
-                    colors: ['#10b981', '#38bdf8', '#f59e0b', '#ef4444', '#64748b'],
+                    colors: hasProdData
+                        ? ['#10b981', '#38bdf8', '#f59e0b', '#ef4444', '#64748b']
+                        : [t.isDark ? '#1e293b' : '#e2e8f0'],
+                    fill: {
+                        type: 'gradient',
+                        gradient: {
+                            shade: t.isDark ? 'dark' : 'light',
+                            shadeIntensity: 0.25,
+                            opacityFrom: 1,
+                            opacityTo: 0.88
+                        }
+                    },
                     stroke: { colors: [t.strokeColor], width: 2 },
+                    dataLabels: { enabled: false },
                     plotOptions: {
                         pie: {
+                            expandOnClick: false,
                             donut: {
-                                size: '72%',
+                                size: '76%',
                                 labels: {
                                     show: true,
-                                    name: { color: t.labelColor, fontSize: '11px' },
-                                    value: { color: t.strongColor, fontSize: '18px', fontWeight: 700 },
+                                    name: {
+                                        show: true,
+                                        offsetY: 18,
+                                        color: t.labelColor,
+                                        fontSize: '11px',
+                                        fontWeight: 600
+                                    },
+                                    value: {
+                                        show: true,
+                                        offsetY: -14,
+                                        color: t.strongColor,
+                                        fontSize: '24px',
+                                        fontWeight: 800,
+                                        formatter: val => (hasProdData ? `${val} QCO` : '0')
+                                    },
                                     total: {
                                         show: true,
-                                        label: 'Terinput',
+                                        showAlways: true,
+                                        label: 'Sudah Diinput',
                                         color: t.labelColor,
-                                        formatter: () => (prod.compliance_pct ?? 0) + '%'
+                                        fontSize: '11px',
+                                        formatter: () => `${prod.compliance_pct ?? 0}%`
                                     }
                                 }
                             }
                         }
                     },
-                    legend: {
-                        position: 'bottom',
-                        fontSize: '11px',
-                        labels: { colors: t.labelColor }
-                    },
-                    tooltip: { theme: t.mode },
-                    noData: { text: 'Belum ada data' }
+                    legend: { show: false },
+                    tooltip: {
+                        enabled: hasProdData,
+                        theme: t.mode,
+                        y: { formatter: val => `${val} QCO` }
+                    }
                 });
                 chart4.render();
                 window._qcoReportCharts_.push(chart4);

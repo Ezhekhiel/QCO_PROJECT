@@ -29,8 +29,9 @@ class qcoDashboardController extends Controller
     public function index(Request $request)
     {
         // Aman untuk guest maupun user yang sudah login
-        $user = Auth::user()?->load('department');
+        $user = Auth::user()?->load(['department', 'role']);
         $department = $user?->department?->nama; // bernilai null jika guest atau belum punya department
+        $isMaster = $user?->isMaster() ?? false;
 
         $currentMonth = $request->input('month')
             ? $request->input('month') . '-01'
@@ -62,14 +63,14 @@ class qcoDashboardController extends Controller
             })
             ->get();
 
-        // Hanya jalan jika $department sesuai (guest akan melewati blok ini)
-        if ($department === 'DEVELOPMENT') {
+        // Hanya jalan jika $department sesuai (master & guest melihat semua stage)
+        if (!$isMaster && $department === 'DEVELOPMENT') {
             $qcoList = $qcoList->reject(function ($item) {
                 return $item->stage === 'Mass Production';
             });
         }
 
-        if ($department === 'PE') {
+        if (!$isMaster && $department === 'PE') {
             $qcoList = $qcoList->reject(function ($item) {
                 return $item->stage === 'Production Trial';
             });
@@ -433,11 +434,11 @@ class qcoDashboardController extends Controller
     }
     public function updateValidation(Request $request, $id)
     {
-        // Hanya department PRODUCTION yang boleh update validation.
+        // Hanya department PRODUCTION atau Master yang boleh update validation.
         $user = Auth::user();
-        $user->load('department');
+        $user->load(['department', 'role']);
 
-        if (!$user->department || $user->department->nama !== 'PRODUCTION') {
+        if (!$user->isMaster() && (!$user->department || $user->department->nama !== 'PRODUCTION')) {
             return response()->json([
                 'success' => false,
                 'message' => 'Hanya department PRODUCTION yang bisa update status validation.'

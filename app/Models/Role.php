@@ -12,7 +12,11 @@ class Role extends Model
     use HasFactory;
 
     protected $table = 'roles';
-    protected $fillable = ['name', 'department_id'];
+    protected $fillable = ['name', 'department_id', 'is_master'];
+
+    protected $casts = [
+        'is_master' => 'boolean',
+    ];
 
     // Relasi ke Departement
     public function department(): BelongsTo

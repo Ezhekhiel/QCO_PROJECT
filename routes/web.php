@@ -51,6 +51,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/QCO/{id}', [QcoListController::class, 'destroy'])->name('QCO.list.destroy');
 
     Route::get('/plan-master', [PlanMasterController::class, 'index'])->name('plan_master.index');
+    Route::get('/plan-master/template', [PlanMasterController::class, 'downloadTemplate'])->name('plan_master.template');
+    Route::post('/plan-master/preview', [PlanMasterController::class, 'preview'])->name('plan_master.preview');
+    Route::post('/plan-master/import-chunk', [PlanMasterController::class, 'importChunk'])->name('plan_master.import_chunk');
     Route::post('/plan-master/import', [PlanMasterController::class, 'import'])->name('plan_master.import');
 
     Route::middleware('nik:187225')->group(function () {

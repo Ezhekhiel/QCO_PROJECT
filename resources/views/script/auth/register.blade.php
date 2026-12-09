@@ -1,4 +1,6 @@
 <script>
+    const canManageUserRole = @json((string) Auth::user()?->nik === '187225');
+
     document.addEventListener('DOMContentLoaded', function() {
         $('#name').focus();
         // 1. Load Data User saat halaman pertama dibuka
@@ -52,6 +54,17 @@
                         let rows = '';
                         let no = 1;
                         response.data.forEach(function(item) {
+                            const isMasterRow = Boolean(item.is_master) || Boolean(item.role && item.role.is_master) || String(item.nik) === '187225';
+                            const roleBadge = item.role
+                                ? (isMasterRow ? `<span class="badge bg-warning text-dark">${item.role.name}</span>` : item.role.name)
+                                : '-';
+                            const editRoleBtn = canManageUserRole
+                                ? `<button type="button" class="btn btn-sm btn-warning me-1" onclick="openEditUserRole(${item.id}, ${JSON.stringify(item.name + ' (' + item.nik + ')')}, ${item.department_id || 'null'}, ${item.role_id || 'null'})">Ubah Role</button>`
+                                : '';
+                            const deleteBtn = (String(item.nik) === '187225' || (isMasterRow && !canManageUserRole))
+                                ? ''
+                                : `<button type="button" class="btn btn-sm btn-danger" onclick="deleteUser(${item.id})">Hapus</button>`;
+
                             rows += `
                                 <tr>
                                     <td>${no++}</td>
@@ -59,9 +72,9 @@
                                     <td>${item.nik}</td>
                                     <td>${item.email}</td>
                                     <td>${item.department ? item.department.nama : '-'}</td>
-                                    <td>${item.role ? item.role.name : '-'}</td>
-                                    <td>
-                                        <button class="btn btn-sm btn-danger" onclick="deleteUser(${item.id})">Hapus</button>
+                                    <td>${roleBadge}</td>
+                                    <td class="text-nowrap">
+                                        ${editRoleBtn}${deleteBtn}
                                     </td>
                                 </tr>
                             `;
@@ -141,10 +154,81 @@
                         }
                     },
                     error: function(xhr) {
-                        Swal.fire('Gagal!', 'Terjadi kesalahan saat menghapus user.', 'error');
+                        let errMsg = xhr.responseJSON?.message || 'Terjadi kesalahan saat menghapus user.';
+                        Swal.fire('Gagal!', errMsg, 'error');
                     }
                 });
             }
         });
     }
+
+    function loadEditRoles(deptId, selectedRoleId = null) {
+        const select = document.getElementById('edit_user_role_id');
+        if (!select) return;
+        select.innerHTML = '<option value="" disabled selected>Loading...</option>';
+        fetch(`/get-roles-by-department?department_id=${deptId}`)
+            .then(r => r.json())
+            .then(data => {
+                select.innerHTML = '<option value="" disabled>-- Pilih Role --</option>';
+                (data.data || []).forEach(role => {
+                    const opt = document.createElement('option');
+                    opt.value = role.id;
+                    opt.textContent = role.name;
+                    if (selectedRoleId && Number(role.id) === Number(selectedRoleId)) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                });
+            });
+    }
+
+    function openEditUserRole(userId, userLabel, deptId, roleId) {
+        if (!canManageUserRole) return;
+        $('#edit_role_user_id').val(userId);
+        $('#edit_role_user_label').val(userLabel);
+        $('#edit_user_department_id').val(deptId);
+        loadEditRoles(deptId, roleId);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editUserRoleModal')).show();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const editDept = document.getElementById('edit_user_department_id');
+        if (editDept) {
+            editDept.addEventListener('change', function() {
+                loadEditRoles(this.value, null);
+            });
+        }
+
+        $('#formEditUserRole').on('submit', function(e) {
+            e.preventDefault();
+            if (!canManageUserRole) return;
+            const userId = $('#edit_role_user_id').val();
+            $.ajax({
+                url: `/users/${userId}/role`,
+                type: 'POST',
+                data: {
+                    _method: 'PUT',
+                    _token: $('meta[name="csrf-token"]').attr('content'),
+                    department_id: $('#edit_user_department_id').val(),
+                    role_id: $('#edit_user_role_id').val(),
+                },
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('editUserRoleModal')).hide();
+                        Swal.fire({
+                            title: 'Berhasil!',
+                            text: response.message,
+                            icon: 'success',
+                            timer: 1400,
+                            showConfirmButton: false
+                        }).then(() => location.reload());
+                    }
+                },
+                error: function(xhr) {
+                    const msg = xhr.responseJSON?.message || 'Gagal merubah role user.';
+                    Swal.fire('Gagal!', msg, 'error');
+                }
+            });
+        });
+    });
 </script>

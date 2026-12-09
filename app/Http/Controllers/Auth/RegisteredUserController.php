@@ -60,6 +60,17 @@ class RegisteredUserController extends Controller
         ]);
 
         try {
+            $selectedRole = Role::findOrFail($request->role_id);
+            $isAssigningMaster = (bool) $selectedRole->is_master
+                || strtolower(trim((string) $selectedRole->name)) === 'master';
+
+            if ($isAssigningMaster && (string) Auth::user()?->nik !== '187225') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses ditolak. Hanya NIK 187225 yang dapat menambahkan akun Master baru!',
+                ], 403);
+            }
+
             $user = User::create([
                 'name'          => $request->name,
                 'nik'           => $request->nik,
@@ -67,6 +78,7 @@ class RegisteredUserController extends Controller
                 'password'      => Hash::make($request->password), // Hash password standar Laravel
                 'department_id' => $request->department_id,
                 'role_id'       => $request->role_id,
+                'is_master'     => $isAssigningMaster,
             ]);
 
             return response()->json([
@@ -86,6 +98,18 @@ class RegisteredUserController extends Controller
     {
         try {
             $user = User::findOrFail($id);
+            if ((string) $user->nik === '187225') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun Master utama (187225) tidak dapat dihapus!',
+                ], 403);
+            }
+            if ($user->isMaster() && (string) Auth::user()?->nik !== '187225') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Hanya NIK 187225 yang dapat menghapus akun Master!',
+                ], 403);
+            }
             $user->delete();
 
             return response()->json([
@@ -100,13 +124,59 @@ class RegisteredUserController extends Controller
         }
     }
 
+    // Ubah role/departemen user existing (khusus NIK 187225)
+    public function updateRole(Request $request, $id)
+    {
+        if ((string) Auth::user()?->nik !== '187225') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak. Hanya NIK 187225 yang dapat merubah role user.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'department_id' => ['required', 'exists:departments,id'],
+            'role_id'       => ['required', 'exists:roles,id'],
+        ]);
+
+        $targetUser = User::findOrFail($id);
+        $selectedRole = Role::findOrFail($validated['role_id']);
+
+        if ((int) $selectedRole->department_id !== (int) $validated['department_id']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Role yang dipilih tidak sesuai dengan departemen.',
+            ], 422);
+        }
+
+        $isMasterRole = (bool) $selectedRole->is_master
+            || strtolower(trim((string) $selectedRole->name)) === 'master';
+
+        // Akun utama 187225 tetap menjaga flag is_master=true
+        $targetUser->update([
+            'department_id' => $validated['department_id'],
+            'role_id'       => $validated['role_id'],
+            'is_master'     => ((string) $targetUser->nik === '187225') ? true : $isMasterRole,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Role user berhasil diperbarui!',
+            'data'    => $targetUser->fresh(['department', 'role']),
+        ]);
+    }
+
     // Opsional: API untuk mengambil role berdasarkan department yang dipilih
     public function getRolesByDepartment(Request $request)
     {
         // Mengambil data dari query string (?department_id=...)
         $departmentId = $request->input('department_id');
 
-        $roles = Role::where('department_id', $departmentId)->get();
+        $query = Role::where('department_id', $departmentId);
+        if ((string) Auth::user()?->nik !== '187225') {
+            $query->where('is_master', false)->whereRaw('LOWER(name) != ?', ['master']);
+        }
+        $roles = $query->get();
 
         return response()->json([
             'success' => true,

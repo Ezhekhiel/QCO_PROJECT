@@ -42,12 +42,15 @@ Route::middleware('auth')->group(function () {
     Route::put('/departments/{id}', [departmentController::class, 'update'])->name('departments.update');
     Route::delete('/departments/{id}', [departmentController::class, 'destroy'])->name('departments.destroy');
 
-    Route::get('roles', [rolesController::class, 'index'])->name('roles');
-    Route::post('roles', [rolesController::class, 'store'])->name('roles.store');
-    Route::get('roles/main', [rolesController::class, 'main'])->name('roles.main');
-    Route::delete('roles/{id}', [rolesController::class, 'destroy'])->name('roles.destroy');
-    Route::get('/roles/{id}/edit', [rolesController::class, 'edit'])->name('roles.edit');
-    Route::put('/roles/{id}', [rolesController::class, 'update'])->name('roles.update');
+    Route::middleware('nik:187225')->group(function () {
+        Route::get('roles', [rolesController::class, 'index'])->name('roles');
+        Route::post('roles', [rolesController::class, 'store'])->name('roles.store');
+        Route::get('roles/main', [rolesController::class, 'main'])->name('roles.main');
+        Route::delete('roles/{id}', [rolesController::class, 'destroy'])->name('roles.destroy');
+        Route::get('/roles/{id}/edit', [rolesController::class, 'edit'])->name('roles.edit');
+        Route::put('/roles/{id}', [rolesController::class, 'update'])->name('roles.update');
+        Route::put('/users/{id}/role', [RegisteredUserController::class, 'updateRole'])->name('users.role.update');
+    });
 
     Route::get('register', [RegisteredUserController::class, 'create']);
     Route::get('register/main', [RegisteredUserController::class, 'main'])->name('register.main');
