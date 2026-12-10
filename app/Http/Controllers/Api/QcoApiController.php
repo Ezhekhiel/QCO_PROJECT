@@ -12,12 +12,14 @@ use App\Models\qco___preparation_list;
 use App\Models\qco___status;
 use App\Models\User;
 use App\Services\QcoService;
+use App\Support\FactoryContext;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class QcoApiController extends Controller
 {
@@ -29,6 +31,7 @@ class QcoApiController extends Controller
     private function loadMonthlyQcoData(Request $request, ?User $user): array
     {
         $department = $user?->load('department')?->department?->nama;
+        $factoryCode = FactoryContext::current($user, $request);
 
         $monthParam = $request->input('month');
         $currentMonth = $monthParam
@@ -54,9 +57,14 @@ class QcoApiController extends Controller
             'preparations.user',
             'cell_info',
         ])
+            ->where('factory_code', $factoryCode)
             ->whereBetween('change_over_date', [$start, $end])
-            ->whereHas('user.department', function ($query) {
-                $query->where('nama', 'PLANNER');
+            ->whereHas('user', function ($query) {
+                $query->where('is_master', true)
+                    ->orWhere('nik', '187225')
+                    ->orWhereHas('department', function ($dq) {
+                        $dq->where('nama', 'PLANNER');
+                    });
             })
             ->when(!empty($selectedCells), function ($query) use ($selectedCells) {
                 return $query->whereIn('cell', $selectedCells);
@@ -72,6 +80,7 @@ class QcoApiController extends Controller
         }
 
         return [
+            'factoryCode' => $factoryCode,
             'start' => $start,
             'end' => $end,
             'currentMonth' => Carbon::parse($currentMonth)->format('Y-m'),
@@ -105,10 +114,16 @@ class QcoApiController extends Controller
     {
         $user = auth('sanctum')->user();
         $data = $this->loadMonthlyQcoData($request, $user);
+        $factoryCode = $data['factoryCode'];
 
-        $list = qco___preparation_list::with('department')->orderBy('department_id')->get();
-        $cells = cell_info::orderBy('area')->get();
-        $planMaster = PlanMaster::whereBetween('stitching_start_date', [$data['start'], $data['end']])->get();
+        $list = qco___preparation_list::with('department')
+            ->where('factory_code', $factoryCode)
+            ->orderBy('department_id')
+            ->get();
+        $cells = cell_info::where('factory_code', $factoryCode)->orderBy('area')->get();
+        $planMaster = PlanMaster::where('factory_code', $factoryCode)
+            ->whereBetween('stitching_start_date', [$data['start'], $data['end']])
+            ->get();
 
         $formattedQco = $data['qcoList']->map(function ($qco) {
             return [
@@ -139,6 +154,7 @@ class QcoApiController extends Controller
 
         return response()->json([
             'success' => true,
+            'factory_code' => $factoryCode,
             'current_month' => $data['currentMonth'],
             'date_range' => [
                 'start' => $data['start']->toDateString(),
@@ -155,15 +171,18 @@ class QcoApiController extends Controller
      * GET /api/qco/{id} (Setara POST /QCO/dataModal)
      * Detail QCO lengkap dengan progress checklist per departemen & daftar file lampiran.
      */
-    public function show($id): JsonResponse
+    public function show(Request $request, $id): JsonResponse
     {
+        $user = auth('sanctum')->user();
+        $factoryCode = FactoryContext::current($user, $request);
+
         $qcoRecord = qco::with([
             'qco_status',
             'cell_info',
             'preparations.preparation_list.department',
             'preparations.preparation_file',
             'preparations.user',
-        ])->where('id', $id)->first();
+        ])->where('factory_code', $factoryCode)->where('id', $id)->first();
 
         if (!$qcoRecord) {
             return response()->json([
@@ -174,7 +193,9 @@ class QcoApiController extends Controller
 
         $whereNot = ($qcoRecord->stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
 
-        $filteredMasterLists = qco___preparation_list::with('department')->get()
+        $filteredMasterLists = qco___preparation_list::with('department')
+            ->where('factory_code', $qcoRecord->factory_code)
+            ->get()
             ->reject(fn ($item) => optional($item->department)->nama === $whereNot)
             ->values();
 
@@ -239,11 +260,12 @@ class QcoApiController extends Controller
     {
         $user = $request->user()->load(['department', 'role']);
         $data = $this->loadMonthlyQcoData($request, $user);
+        $factoryCode = $data['factoryCode'];
         $isMaster = $user->isMaster();
 
         $list = $isMaster
-            ? qco___preparation_list::with('department')->orderBy('department_id')->get()
-            : qco___preparation_list::where('department_id', $user->department_id)->get();
+            ? qco___preparation_list::with('department')->where('factory_code', $factoryCode)->orderBy('department_id')->get()
+            : qco___preparation_list::where('factory_code', $factoryCode)->where('department_id', $user->department_id)->get();
 
         $formattedQco = $data['qcoList']->map(function ($qco) use ($list, $isMaster) {
             $applicableList = $isMaster
@@ -302,10 +324,11 @@ class QcoApiController extends Controller
             ];
         })->values();
 
-        $cells = cell_info::orderBy('area')->get();
+        $cells = cell_info::where('factory_code', $factoryCode)->orderBy('area')->get();
 
         return response()->json([
             'success' => true,
+            'factory_code' => $factoryCode,
             'current_month' => $data['currentMonth'],
             'department' => $user->department?->nama,
             'qco_list' => $formattedQco,
@@ -320,10 +343,12 @@ class QcoApiController extends Controller
      */
     public function store(Request $request, QcoService $qcoService): JsonResponse
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $validated = $request->validate([
             'change_over_date' => ['required', 'date'],
             'model' => ['required', 'string', 'max:255'],
-            'cell' => ['required', 'integer', 'exists:cell_info,id'],
+            'cell' => ['required', 'integer', Rule::exists('cell_info', 'id')->where('factory_code', $factoryCode)],
             'stage' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
             'no_preparation' => ['nullable', 'boolean'],
@@ -332,6 +357,7 @@ class QcoApiController extends Controller
         ]);
 
         $data = array_merge($validated, [
+            'factory_code' => $factoryCode,
             'nik' => $validated['nik'] ?? $request->user()->nik,
             'no_preparation' => $request->boolean('no_preparation'),
             'status_plan' => $validated['status_plan'] ?? 'plan',
@@ -358,13 +384,16 @@ class QcoApiController extends Controller
      */
     public function storePreparation(Request $request, $id): JsonResponse
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $request->validate([
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id_list' => ['required', 'integer', 'exists:qco___preparation_list,id'],
+            'items.*.id_list' => ['required', 'integer', Rule::exists('qco___preparation_list', 'id')->where('factory_code', $factoryCode)],
             'items.*.files' => ['required', 'array', 'min:1'],
             'items.*.files.*' => ['required', 'mimes:jpg,jpeg,png,pdf,xls,xlsx', 'max:10240'],
         ], [
             'items.required' => 'Minimal pilih 1 item preparation.',
+            'items.*.id_list.exists' => 'Item checklist tidak sesuai factory aktif.',
             'items.*.files.required' => 'Setiap item yang dipilih wajib melampirkan file.',
             'items.*.files.min' => 'Setiap item yang dipilih minimal harus memiliki 1 file lampiran.',
             'items.*.files.*.mimes' => 'Format file tidak valid (diizinkan: jpg, jpeg, png, pdf, xls, xlsx).',
@@ -374,9 +403,10 @@ class QcoApiController extends Controller
         DB::beginTransaction();
 
         try {
-            $stage = qco::where('id', $id)->value('stage');
+            $qcoRecord = qco::where('factory_code', $factoryCode)->find($id);
+            $stage = $qcoRecord?->stage;
             if (!$stage) {
-                throw new \Exception('QCO tidak terdaftar!');
+                throw new \Exception('QCO tidak terdaftar pada factory aktif!');
             }
 
             $processedIdLists = [];
@@ -434,7 +464,9 @@ class QcoApiController extends Controller
             }
 
             $whereNot = ($stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
-            $countList = qco___preparation_list::whereRelation('department', 'nama', '!=', $whereNot)->count();
+            $countList = qco___preparation_list::where('factory_code', $qcoRecord->factory_code)
+                ->whereRelation('department', 'nama', '!=', $whereNot)
+                ->count();
             $jumlahPreparation = qco___preparation::where('id_qco', $id)->count();
             $jumlahCompletion = ($countList > 0) ? round(($jumlahPreparation / $countList) * 100, 2) : 0;
 
@@ -472,8 +504,17 @@ class QcoApiController extends Controller
     /**
      * DELETE /api/qco/{id}/preparations/{id_list} (Setara DELETE /QCO/Form/reset/{id_qco}/{id_list})
      */
-    public function destroyPreparation($id, $idList): JsonResponse
+    public function destroyPreparation(Request $request, $id, $idList): JsonResponse
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $qcoRecord = qco::where('factory_code', $factoryCode)->find($id);
+        if (!$qcoRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data QCO tidak ditemukan pada factory aktif.',
+            ], 404);
+        }
+
         $preparation = qco___preparation::where([
             'id_qco' => $id,
             'id_list' => $idList,
@@ -504,9 +545,10 @@ class QcoApiController extends Controller
 
         $preparation->delete();
 
-        $stage = qco::where('id', $id)->value('stage');
-        $whereNot = ($stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
-        $countList = qco___preparation_list::whereRelation('department', 'nama', '!=', $whereNot)->count();
+        $whereNot = ($qcoRecord->stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
+        $countList = qco___preparation_list::where('factory_code', $qcoRecord->factory_code)
+            ->whereRelation('department', 'nama', '!=', $whereNot)
+            ->count();
         $jumlahPreparation = qco___preparation::where('id_qco', $id)->count();
         $jumlahCompletion = ($countList > 0) ? round(($jumlahPreparation / $countList) * 100, 2) : 0;
 
@@ -536,9 +578,17 @@ class QcoApiController extends Controller
      */
     public function updateActualCo(Request $request, $id): JsonResponse
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
         $validated = $request->validate([
             'act_co' => ['required', 'string'],
         ]);
+
+        if (!qco::where('factory_code', $factoryCode)->where('id', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QCO tidak terdaftar pada factory aktif!',
+            ], 404);
+        }
 
         $qcoStatus = qco___status::where('id_qco', $id)->first();
         if (!$qcoStatus) {
@@ -562,9 +612,10 @@ class QcoApiController extends Controller
     /**
      * POST /api/qco/{id}/cancel (Setara POST /QCO/cancelQCO)
      */
-    public function cancelQco($id, QcoService $qcoService): JsonResponse
+    public function cancelQco(Request $request, $id, QcoService $qcoService): JsonResponse
     {
-        $qco = qco::with('cell_info')->where('id', $id)->first();
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $qco = qco::with('cell_info')->where('factory_code', $factoryCode)->where('id', $id)->first();
         if (!$qco) {
             return response()->json([
                 'success' => false,
@@ -586,9 +637,10 @@ class QcoApiController extends Controller
     /**
      * POST /api/qco/{id}/restore-status (Setara POST /QCO/updateStatusCancel)
      */
-    public function restoreStatus($id): JsonResponse
+    public function restoreStatus(Request $request, $id): JsonResponse
     {
-        $qco = qco::select('id', 'completion')->where('id', $id)->first();
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $qco = qco::select('id', 'completion')->where('factory_code', $factoryCode)->where('id', $id)->first();
         if (!$qco) {
             return response()->json([
                 'success' => false,
@@ -597,7 +649,7 @@ class QcoApiController extends Controller
         }
 
         $status = ($qco->completion == 100) ? 'DONE' : 'NOT YET';
-        qco::where('id', $id)->update(['status' => $status]);
+        qco::where('factory_code', $factoryCode)->where('id', $id)->update(['status' => $status]);
 
         return response()->json([
             'success' => true,
@@ -611,11 +663,12 @@ class QcoApiController extends Controller
      */
     public function reschedule(Request $request, $id, QcoService $qcoService): JsonResponse
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
         $validated = $request->validate([
             'edit_date' => ['required', 'date'],
         ]);
 
-        $qco = qco::where('id', $id)->first();
+        $qco = qco::where('factory_code', $factoryCode)->where('id', $id)->first();
         if (!$qco) {
             return response()->json([
                 'success' => false,
@@ -627,6 +680,7 @@ class QcoApiController extends Controller
 
         try {
             $qcoService->createQco([
+                'factory_code' => $qco->factory_code,
                 'nik' => $request->user()->nik,
                 'change_over_date' => $validated['edit_date'],
                 'model' => $qco->model,
@@ -674,8 +728,9 @@ class QcoApiController extends Controller
             'validation_remarks.required_if' => 'Remarks wajib diisi jika memilih Not Match.',
         ]);
 
+        $factoryCode = FactoryContext::current($user, $request);
         $preparation = qco___preparation::find($id);
-        if (!$preparation) {
+        if (!$preparation || !qco::where('factory_code', $factoryCode)->where('id', $preparation->id_qco)->exists()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Data preparation tidak ditemukan.',

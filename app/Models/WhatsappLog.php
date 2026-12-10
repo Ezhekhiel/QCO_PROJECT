@@ -14,5 +14,6 @@ class WhatsappLog extends Model
         'message_id',
         'status',
         'mode',
+        'factory_code',
     ];
 }

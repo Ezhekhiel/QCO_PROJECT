@@ -6,6 +6,7 @@ use App\Models\AppNotification;
 use App\Models\User;
 use App\Models\UserDeviceToken;
 use App\Models\WhatsappSetting;
+use App\Support\FactoryContext;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -159,10 +160,11 @@ class FirebaseService
      */
     public function sendByEvent(string $eventKey, string $rawMessage, array $context = []): array
     {
-        $setting = WhatsappSetting::first();
+        $factoryCode = FactoryContext::normalize($context['factory_code'] ?? null) ?? FactoryContext::current();
+        $setting = WhatsappSetting::where('factory_code', $factoryCode)->first();
         $isTesting = $setting?->mode === 'testing';
 
-        $users = $this->resolveTargetUsers($eventKey, $context, $isTesting);
+        $users = $this->resolveTargetUsers($eventKey, $context, $isTesting, $factoryCode);
         if ($users->isEmpty()) {
             return ['saved' => 0, 'sent' => 0, 'failed' => 0, 'skipped' => true];
         }
@@ -171,6 +173,7 @@ class FirebaseService
 
         $data = [
             'event_key' => $eventKey,
+            'factory_code' => $factoryCode,
             'mode' => $isTesting ? 'testing' : 'running',
         ];
         if (! empty($context['qco_id'])) {
@@ -204,11 +207,13 @@ class FirebaseService
 
         $now = now();
         $qcoId = isset($data['qco_id']) ? (int) $data['qco_id'] : null;
+        $factoryCode = FactoryContext::normalize($data['factory_code'] ?? null) ?? FactoryContext::current();
         $encodedData = empty($data) ? null : json_encode($data);
 
         $rows = $userIds->map(fn ($uid) => [
             'user_id' => $uid,
             'event_key' => $eventKey,
+            'factory_code' => $factoryCode,
             'qco_id' => $qcoId,
             'title' => Str::limit($title, 255, ''),
             'body' => $body,
@@ -309,24 +314,41 @@ class FirebaseService
      * @param array<string, mixed> $context
      * @return Collection<int, User>
      */
-    private function resolveTargetUsers(string $eventKey, array $context, bool $isTesting): Collection
+    private function resolveTargetUsers(string $eventKey, array $context, bool $isTesting, string $factoryCode): Collection
     {
         if ($isTesting) {
             $testerNik = (string) config('fcm.tester_nik', '187225');
             return User::where('nik', $testerNik)->get();
         }
 
-        $query = User::with('department');
+        $query = User::with('department')
+            ->where(function ($fq) use ($factoryCode) {
+                $fq->where('factory_code', $factoryCode)
+                    ->orWhere('is_master', true)
+                    ->orWhere('nik', '187225');
+            });
 
         $stage = $context['stage'] ?? null;
         if ($stage === 'Mass Production') {
-            $query->whereDoesntHave('department', fn ($q) => $q->where('nama', 'DEVELOPMENT'));
+            $query->where(function ($q) {
+                $q->where('is_master', true)
+                    ->orWhere('nik', '187225')
+                    ->orWhereDoesntHave('department', fn ($dq) => $dq->where('nama', 'DEVELOPMENT'));
+            });
         } elseif ($stage === 'Production Trial') {
-            $query->whereDoesntHave('department', fn ($q) => $q->where('nama', 'PE'));
+            $query->where(function ($q) {
+                $q->where('is_master', true)
+                    ->orWhere('nik', '187225')
+                    ->orWhereDoesntHave('department', fn ($dq) => $dq->where('nama', 'PE'));
+            });
         }
 
         if ($eventKey === 'qco_overdue_reminder') {
-            $query->whereHas('department', fn ($q) => $q->whereIn('nama', ['PRODUCTION', 'PLANNER', 'LEAN']));
+            $query->where(function ($q) {
+                $q->where('is_master', true)
+                    ->orWhere('nik', '187225')
+                    ->orWhereHas('department', fn ($dq) => $dq->whereIn('nama', ['PRODUCTION', 'PLANNER', 'LEAN']));
+            });
         }
 
         return $query->get();

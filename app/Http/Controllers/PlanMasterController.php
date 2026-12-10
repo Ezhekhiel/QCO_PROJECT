@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Imports\PlanMasterImport;
 use App\Models\PlanMaster;
 use App\Models\cell_info;
+use App\Support\FactoryContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,7 +41,8 @@ class PlanMasterController extends Controller
     public function index(Request $request)
     {
         $this->authorizeLeanOrMaster($request);
-        $plans = PlanMaster::orderBy('id', 'desc')->paginate(50);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $plans = PlanMaster::where('factory_code', $factoryCode)->orderBy('id', 'desc')->paginate(50);
 
         return view('plan_master.index', compact('plans'));
     }
@@ -157,11 +159,15 @@ class PlanMasterController extends Controller
             $headerErrors[] = 'Header kolom tidak sesuai template (wajib urutan: NEW CELL | MODEL | STYLE NO | GEN | PO NO. | QTY | START Assembly | START Stitching).';
         }
 
-        $knownCells = cell_info::pluck('area')->mapWithKeys(fn ($area) => [strtoupper(trim((string) $area)) => true]);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $knownCells = cell_info::where('factory_code', $factoryCode)
+            ->pluck('area')
+            ->mapWithKeys(fn ($area) => [strtoupper(trim((string) $area)) => true]);
 
         // Preload existing plan_masters keyed by PO|MODEL|CELL untuk mendeteksi Insert vs Update Date
         $existingGroups = [];
-        PlanMaster::whereNotNull('po')
+        PlanMaster::where('factory_code', $factoryCode)
+            ->whereNotNull('po')
             ->where('po', '!=', '')
             ->orderBy('id')
             ->get(['id', 'po', 'model', 'cell', 'qty', 'assembly_start_date', 'stitching_start_date'])
@@ -335,7 +341,7 @@ class PlanMasterController extends Controller
         }
 
         $importToken = (string) Str::uuid();
-        $cacheKey = 'plan_master_import_' . Auth::id() . '_' . $importToken;
+        $cacheKey = 'plan_master_import_' . Auth::id() . '_' . $factoryCode . '_' . $importToken;
         Cache::put($cacheKey, $validPayload, now()->addMinutes(30));
 
         return response()->json([
@@ -358,6 +364,7 @@ class PlanMasterController extends Controller
     public function importChunk(Request $request)
     {
         $this->authorizeLeanOrMaster($request);
+        $factoryCode = FactoryContext::current($request->user(), $request);
 
         $validated = $request->validate([
             'import_token' => 'required|string',
@@ -365,7 +372,7 @@ class PlanMasterController extends Controller
             'limit' => 'nullable|integer|min:1|max:200',
         ]);
 
-        $cacheKey = 'plan_master_import_' . Auth::id() . '_' . $validated['import_token'];
+        $cacheKey = 'plan_master_import_' . Auth::id() . '_' . $factoryCode . '_' . $validated['import_token'];
         $rows = Cache::get($cacheKey);
 
         if (!is_array($rows)) {
@@ -400,6 +407,7 @@ class PlanMasterController extends Controller
                     $toUpdate[] = $item;
                 } else {
                     $toInsert[] = [
+                        'factory_code' => $factoryCode,
                         'cell' => $item['cell'],
                         'model' => $item['model'],
                         'style_no' => $item['style_no'],
@@ -414,14 +422,14 @@ class PlanMasterController extends Controller
                 }
             }
 
-            DB::transaction(function () use ($toInsert, $toUpdate, $now, &$insertedCount, &$updatedCount) {
+            DB::transaction(function () use ($factoryCode, $toInsert, $toUpdate, $now, &$insertedCount, &$updatedCount) {
                 if (!empty($toInsert)) {
                     PlanMaster::insert($toInsert);
                     $insertedCount = count($toInsert);
                 }
 
                 foreach ($toUpdate as $u) {
-                    PlanMaster::where('id', $u['target_id'])->update([
+                    PlanMaster::where('factory_code', $factoryCode)->where('id', $u['target_id'])->update([
                         'style_no' => $u['style_no'],
                         'gen' => $u['gen'],
                         'qty' => $u['qty'],
@@ -462,7 +470,8 @@ class PlanMasterController extends Controller
         ]);
 
         try {
-            Excel::import(new PlanMasterImport, $request->file('file'));
+            $factoryCode = FactoryContext::current($request->user(), $request);
+            Excel::import(new PlanMasterImport($factoryCode), $request->file('file'));
             return redirect()->back()->with('success', 'Data Plan Master berhasil diimport!');
         } catch (\Exception $e) {
             return redirect()->back()->with('error', 'Gagal mengimport data: ' . $e->getMessage());

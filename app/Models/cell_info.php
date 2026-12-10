@@ -11,7 +11,7 @@ class cell_info extends Model
     use HasFactory;
 
     protected $table = 'cell_info';
-    protected $fillable = ['building', 'area','eol','mp'];
+    protected $fillable = ['building', 'area', 'eol', 'mp', 'factory_code'];
 
     public function qcos(): HasMany
     {

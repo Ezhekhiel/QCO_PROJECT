@@ -5,7 +5,7 @@
     <!--end::To the end-->
     <!--begin::Copyright-->
     <strong>
-        PT. Parkland World Indoensia
+        {{ \App\Support\FactoryContext::currentFactory()->name }}
     </strong>
     <!--end::Copyright-->
 </footer>

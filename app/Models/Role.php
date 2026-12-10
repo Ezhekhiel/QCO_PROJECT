@@ -12,7 +12,7 @@ class Role extends Model
     use HasFactory;
 
     protected $table = 'roles';
-    protected $fillable = ['name', 'department_id', 'is_master'];
+    protected $fillable = ['name', 'department_id', 'factory_code', 'is_master'];
 
     protected $casts = [
         'is_master' => 'boolean',

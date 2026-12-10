@@ -14,5 +14,6 @@ class Holiday extends Model
     protected $fillable = [
         'holiday_date',
         'description',
+        'factory_code',
     ];
 }

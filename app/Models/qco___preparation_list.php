@@ -12,7 +12,7 @@ class qco___preparation_list extends Model
     use HasFactory;
 
     protected $table = 'qco___preparation_list';
-    protected $fillable = ['department_id', 'list'];
+    protected $fillable = ['department_id', 'list', 'factory_code'];
 
     // Relasi ke tabel departement
     public function department(): BelongsTo

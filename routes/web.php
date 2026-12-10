@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CellInfoController;
+use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\PlanMasterController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QcoController;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 })->middleware(['auth', 'verified'])->name('main');
+
+Route::post('/factory/switch', [FactoryController::class, 'switch'])->name('factory.switch');
 
 Route::get('/QCO', [qcoDashboardController::class, 'index']);
 Route::post('/QCO/dataModal', [qcoDashboardController::class, 'dataModal'])->name('qco.dataModal');

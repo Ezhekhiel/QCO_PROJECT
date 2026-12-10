@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\PlanMaster;
+use App\Support\FactoryContext;
 use Carbon\Carbon;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithStartRow;
@@ -16,6 +17,13 @@ class PlanMasterImport implements ToModel, WithStartRow
      * @var array<int, bool>
      */
     private array $claimedIds = [];
+
+    private string $factoryCode;
+
+    public function __construct(?string $factoryCode = null)
+    {
+        $this->factoryCode = FactoryContext::normalize($factoryCode) ?? FactoryContext::current();
+    }
 
     public function startRow(): int
     {
@@ -60,9 +68,10 @@ class PlanMasterImport implements ToModel, WithStartRow
         $cleanGen = ($gen !== null && $gen !== '') ? $gen : null;
         $cleanPo = ($po !== null && $po !== '') ? $po : null;
 
-        // Jika PO + Model + Cell cocok dengan data lama, update tanggalnya tanpa menghapus data lama
+        // Jika PO + Model + Cell cocok dengan data lama di factory aktif, update tanggalnya tanpa menghapus data lama
         if ($cleanPo !== null && $model !== null && $model !== '') {
-            $candidates = PlanMaster::where('po', $cleanPo)
+            $candidates = PlanMaster::where('factory_code', $this->factoryCode)
+                ->where('po', $cleanPo)
                 ->where('model', $model)
                 ->where('cell', $cell)
                 ->orderBy('id')
@@ -85,6 +94,7 @@ class PlanMasterImport implements ToModel, WithStartRow
         }
 
         return new PlanMaster([
+            'factory_code' => $this->factoryCode,
             'cell' => $cell,
             'model' => $model,
             'style_no' => $style,

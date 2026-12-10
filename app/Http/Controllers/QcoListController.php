@@ -3,24 +3,29 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\department;
 use App\Models\qco___preparation_list;
+use App\Support\FactoryContext;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class QcoListController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
         // Urutkan dropdown department berdasarkan ID database
-        $department = department::orderBy('id', 'asc')->get();
+        $department = department::where('factory_code', $factoryCode)->orderBy('id', 'asc')->get();
 
         return view('qco.qco_list', ['department' => $department]);
     }
-    public function main()
+    public function main(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
         // Urutkan berdasarkan ID department,
         // kemudian ID preparation list
         $list = qco___preparation_list::with('department')
+            ->where('factory_code', $factoryCode)
             ->orderBy('department_id', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -31,20 +36,22 @@ class QcoListController extends Controller
         ]);
 }
     public function store(Request $request) {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         // 1. Validasi input dari form
         $request->validate([
-            'department_id' => 'required|exists:departments,id', // Validasi agar ID departemen benar-benar ada di database
+            'department_id' => ['required', Rule::exists('departments', 'id')->where('factory_code', $factoryCode)],
             'list'          => 'required|string|max:255',
         ], [
             'list.required'          => 'Pilihan hak akses (list) wajib diisi.',
             'department_id.required' => 'Pilihan departemen wajib diisi.',
-            'department_id.exists'   => 'Departemen yang dipilih tidak valid.',
+            'department_id.exists'   => 'Departemen yang dipilih tidak valid untuk factory ini.',
         ]);
 
         try {
-            // 2. Simpan ke database menggunakan Model Role
-            // (Menyesuaikan kolom 'name' dan 'department_id' pada tabel roles)
+            // 2. Simpan ke database
             $role = qco___preparation_list::create([
+                'factory_code'  => $factoryCode,
                 'list'          => $request->list,
                 'department_id' => $request->department_id,
             ]);
@@ -66,10 +73,11 @@ class QcoListController extends Controller
             ], 500);
         }
     }
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
-            $role = qco___preparation_list::findOrFail($id);
+            $factoryCode = FactoryContext::current($request->user(), $request);
+            $role = qco___preparation_list::where('factory_code', $factoryCode)->findOrFail($id);
             $role->delete();
 
             return response()->json([
@@ -83,9 +91,10 @@ class QcoListController extends Controller
             ], 500);
         }
     }
-    public function edit($id)
+    public function edit(Request $request, $id)
     {
-        $list = qco___preparation_list::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $list = qco___preparation_list::where('factory_code', $factoryCode)->findOrFail($id);
         return response()->json([
             'success' => true,
             'data' => $list
@@ -95,17 +104,19 @@ class QcoListController extends Controller
     // 2. Memproses update data ke database
     public function update(Request $request, $id)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $request->validate([
             'list'          => 'required|string|max:255',
-            'department_id' => 'required|exists:departments,id',
+            'department_id' => ['required', Rule::exists('departments', 'id')->where('factory_code', $factoryCode)],
         ], [
             'list.required'          => 'Pilihan hak akses (list) wajib diisi.',
             'department_id.required' => 'Pilihan departemen wajib diisi.',
-            'department_id.exists'   => 'Departemen yang dipilih tidak valid.',
+            'department_id.exists'   => 'Departemen yang dipilih tidak valid untuk factory ini.',
         ]);
 
         try {
-            $list = qco___preparation_list::findOrFail($id);
+            $list = qco___preparation_list::where('factory_code', $factoryCode)->findOrFail($id);
             $list->update([
                 'list'          => $request->list,
                 'department_id' => $request->department_id,

@@ -2,19 +2,25 @@
 @section('iot_preset', 'midnight')
 @section('content')
     @php
+        $activeFactory = \App\Support\FactoryContext::currentFactory();
+        $activeFactoryCode = $activeFactory->code;
         $startOfMonth = now()->startOfMonth()->toDateString();
         $endOfMonth = now()->endOfMonth()->toDateString();
 
-        $qcoMonthTotal = \App\Models\qco::whereBetween('change_over_date', [$startOfMonth, $endOfMonth])->count();
-        $qcoMonthDone = \App\Models\qco::whereBetween('change_over_date', [$startOfMonth, $endOfMonth])
+        $qcoMonthTotal = \App\Models\qco::where('factory_code', $activeFactoryCode)
+            ->whereBetween('change_over_date', [$startOfMonth, $endOfMonth])->count();
+        $qcoMonthDone = \App\Models\qco::where('factory_code', $activeFactoryCode)
+            ->whereBetween('change_over_date', [$startOfMonth, $endOfMonth])
             ->where('status', 'DONE')
             ->count();
-        $qcoMonthPending = \App\Models\qco::whereBetween('change_over_date', [$startOfMonth, $endOfMonth])
+        $qcoMonthPending = \App\Models\qco::where('factory_code', $activeFactoryCode)
+            ->whereBetween('change_over_date', [$startOfMonth, $endOfMonth])
             ->where(function ($query) {
                 $query->whereNull('status')->orWhereNotIn('status', ['DONE', 'CANCEL']);
             })
             ->count();
-        $qcoMonthCancel = \App\Models\qco::whereBetween('change_over_date', [$startOfMonth, $endOfMonth])
+        $qcoMonthCancel = \App\Models\qco::where('factory_code', $activeFactoryCode)
+            ->whereBetween('change_over_date', [$startOfMonth, $endOfMonth])
             ->where('status', 'CANCEL')
             ->count();
 
@@ -36,7 +42,7 @@
                     <div class="mb-3">
                         <span class="iot-glass-pill">
                             <i class="bi bi-shield-check text-info"></i>
-                            PT. Parkland World Indonesia 2
+                            {{ $activeFactory->name }}
                         </span>
                     </div>
 

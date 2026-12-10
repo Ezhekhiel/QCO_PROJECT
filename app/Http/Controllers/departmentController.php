@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\department;
+use App\Support\FactoryContext;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class departmentController extends Controller
 {
@@ -13,7 +15,8 @@ class departmentController extends Controller
     }
     public function main(Request $request) {
         if ($request->ajax()) {
-            $departments = department::get(); // Opsional: menghitung jumlah karyawan per departemen
+            $factoryCode = FactoryContext::current($request->user(), $request);
+            $departments = department::where('factory_code', $factoryCode)->get();
 
             return response()->json([
                 'success' => true,
@@ -22,16 +25,24 @@ class departmentController extends Controller
         }
     }
     public function import_department(Request $request) {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $request->validate([
-            'department' => 'required|string|max:255|unique:departments,nama',
+            'department' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('departments', 'nama')->where('factory_code', $factoryCode),
+            ],
         ], [
             'department.required' => 'Nama departemen wajib diisi.',
-            'department.unique' => 'Nama departemen sudah ada.'
+            'department.unique' => 'Nama departemen sudah ada di factory ini.'
         ]);
 
         try {
             // Simpan data ke database
             $department = department::firstOrCreate([
+                'factory_code' => $factoryCode,
                 'nama' => $request->department
             ]);
 
@@ -55,9 +66,10 @@ class departmentController extends Controller
         }
     }
     // 1. Mengambil data departemen untuk modal edit
-    public function edit($id)
+    public function edit(Request $request, $id)
     {
-        $department = department::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $department = department::where('factory_code', $factoryCode)->findOrFail($id);
         return response()->json([
             'success' => true,
             'data' => $department
@@ -67,15 +79,24 @@ class departmentController extends Controller
     // 2. Memproses update data departemen
     public function update(Request $request, $id)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $department = department::where('factory_code', $factoryCode)->findOrFail($id);
+
         $request->validate([
-            'nama' => 'required|string|max:255|unique:departments,nama,' . $id,
+            'nama' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('departments', 'nama')
+                    ->where('factory_code', $factoryCode)
+                    ->ignore($department->id),
+            ],
         ], [
             'nama.required' => 'Nama departemen wajib diisi.',
-            'nama.unique'   => 'Nama departemen sudah ada.',
+            'nama.unique'   => 'Nama departemen sudah ada di factory ini.',
         ]);
 
         try {
-            $department = department::findOrFail($id);
             $department->update([
                 'nama' => $request->nama
             ]);
@@ -93,10 +114,11 @@ class departmentController extends Controller
     }
 
     // 3. Menghapus data departemen
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
-            $department = department::findOrFail($id);
+            $factoryCode = FactoryContext::current($request->user(), $request);
+            $department = department::where('factory_code', $factoryCode)->findOrFail($id);
             $department->delete();
 
             return response()->json([

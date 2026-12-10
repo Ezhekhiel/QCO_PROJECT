@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\department;
 use App\Models\Role;
+use App\Support\FactoryContext;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class rolesController extends Controller
 {
@@ -25,12 +27,14 @@ class rolesController extends Controller
 
     public function index(Request $request) {
         $this->authorizeRoleOwner($request);
-        $department = department::get();
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $department = department::where('factory_code', $factoryCode)->get();
         return view('auth.roles',['department'=>$department]);
     }
     public function main(Request $request) {
         $this->authorizeRoleOwner($request);
-        $role = Role::with('department')->get();
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $role = Role::with('department')->where('factory_code', $factoryCode)->get();
          return response()->json([
                 'success' => true,
                 'data' => $role
@@ -38,14 +42,15 @@ class rolesController extends Controller
     }
     public function store(Request $request) {
         $this->authorizeRoleOwner($request);
+        $factoryCode = FactoryContext::current($request->user(), $request);
         // 1. Validasi input dari form
         $request->validate([
             'role'          => 'required|string|max:255',
-            'department_id' => 'required|exists:departments,id', // Validasi agar ID departemen benar-benar ada di database
+            'department_id' => ['required', Rule::exists('departments', 'id')->where('factory_code', $factoryCode)],
         ], [
             'role.required'          => 'Pilihan hak akses (role) wajib diisi.',
             'department_id.required' => 'Pilihan departemen wajib diisi.',
-            'department_id.exists'   => 'Departemen yang dipilih tidak valid.',
+            'department_id.exists'   => 'Departemen yang dipilih tidak valid untuk factory ini.',
         ]);
 
         try {
@@ -56,6 +61,7 @@ class rolesController extends Controller
 
             $role = Role::firstOrCreate(
                 [
+                    'factory_code' => $factoryCode,
                     'name' => $request->role,
                     'department_id' => $request->department_id,
                 ],
@@ -89,8 +95,9 @@ class rolesController extends Controller
     public function destroy(Request $request, $id)
     {
         $this->authorizeRoleOwner($request);
+        $factoryCode = FactoryContext::current($request->user(), $request);
         try {
-            $role = Role::findOrFail($id);
+            $role = Role::where('factory_code', $factoryCode)->findOrFail($id);
             if ($role->is_master) {
                 return response()->json([
                     'success' => false,
@@ -113,7 +120,8 @@ class rolesController extends Controller
     public function edit(Request $request, $id)
     {
         $this->authorizeRoleOwner($request);
-        $role = Role::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $role = Role::where('factory_code', $factoryCode)->findOrFail($id);
         return response()->json([
             'success' => true,
             'data' => $role
@@ -124,13 +132,14 @@ class rolesController extends Controller
     public function update(Request $request, $id)
     {
         $this->authorizeRoleOwner($request);
+        $factoryCode = FactoryContext::current($request->user(), $request);
         $request->validate([
             'role'          => 'required|string|max:255',
-            'department_id' => 'required|exists:departments,id',
+            'department_id' => ['required', Rule::exists('departments', 'id')->where('factory_code', $factoryCode)],
         ]);
 
         try {
-            $role = Role::findOrFail($id);
+            $role = Role::where('factory_code', $factoryCode)->findOrFail($id);
             $updateData = [
                 'name'          => $request->role,
                 'department_id' => $request->department_id,

@@ -22,6 +22,7 @@ class User extends Authenticatable
         'password',
         'department_id',
         'role_id',
+        'factory_code',
         'is_master',
     ];
 

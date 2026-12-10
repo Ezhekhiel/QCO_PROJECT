@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Artisan;
 use App\Services\QcoService;
+use App\Support\FactoryContext;
 
 class qcoDashboardController extends Controller
 {
@@ -32,6 +33,7 @@ class qcoDashboardController extends Controller
         $user = Auth::user()?->load(['department', 'role']);
         $department = $user?->department?->nama; // bernilai null jika guest atau belum punya department
         $isMaster = $user?->isMaster() ?? false;
+        $factoryCode = FactoryContext::current($user, $request);
 
         $currentMonth = $request->input('month')
             ? $request->input('month') . '-01'
@@ -54,9 +56,14 @@ class qcoDashboardController extends Controller
                 'cell_info',
                 'preparations.preparation_file',
             ])
+            ->where('factory_code', $factoryCode)
             ->whereBetween('change_over_date', [$start, $end])
-            ->whereHas('user.department', function ($query) {
-                $query->where('nama', 'PLANNER');
+            ->whereHas('user', function ($query) {
+                $query->where('is_master', true)
+                    ->orWhere('nik', '187225')
+                    ->orWhereHas('department', function ($dq) {
+                        $dq->where('nama', 'PLANNER');
+                    });
             })
             ->when(!empty($selectedCells), function ($query) use ($selectedCells) {
                 return $query->whereIn('cell', $selectedCells);
@@ -76,15 +83,19 @@ class qcoDashboardController extends Controller
             });
         }
 
-        $list = qco___preparation_list::with('department')->orderBy('department_id')->get();
+        $list = qco___preparation_list::with('department')
+            ->where('factory_code', $factoryCode)
+            ->orderBy('department_id')
+            ->get();
 
-        $cell = cell_info::get();
+        $cell = cell_info::where('factory_code', $factoryCode)->get();
         $selectedCellAreas = !empty($selectedCells)
             ? $cell->whereIn('id', $selectedCells)->pluck('area')->values()->all()
             : [];
         $monthStart = Carbon::parse($currentMonth)->startOfMonth()->toDateString();
         $monthEnd = Carbon::parse($currentMonth)->endOfMonth()->toDateString();
-        $planMaster = PlanMaster::whereBetween('stitching_start_date', [$monthStart, $monthEnd])
+        $planMaster = PlanMaster::where('factory_code', $factoryCode)
+            ->whereBetween('stitching_start_date', [$monthStart, $monthEnd])
             ->when(!empty($selectedCellAreas), fn ($q) => $q->whereIn('cell', $selectedCellAreas))
             ->get();
         $reporting = $this->buildReportingData($qcoList, $list, $currentMonth);
@@ -347,15 +358,16 @@ class qcoDashboardController extends Controller
     }
     public function dataModal(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
         $id_qco = $request->input('id_qco');
 
-        // 1. Ambil data QCO sekaligus relasinya
+        // 1. Ambil data QCO sekaligus relasinya (scoped by factory_code)
         $qcoRecord = qco::with([
             'qco_status',
             'cell_info',
             'preparations.preparation_list.department',
             'preparations.preparation_file'
-        ])->where('id', $id_qco)->first();
+        ])->where('factory_code', $factoryCode)->where('id', $id_qco)->first();
 
         if (!$qcoRecord) {
             return response()->json([
@@ -368,9 +380,10 @@ class qcoDashboardController extends Controller
         // 2. Tentukan kondisi pengecualian berdasarkan stage
         $whereNot = ($qcoRecord->stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
 
-        // 3. Ambil SEMUA master list, lalu LANGSUNG filter menggunakan reject()
-        // agar keduanya (preparation_list & allMasterLists) bersih dari $whereNot
-        $allMasterListsQuery = qco___preparation_list::with('department')->get()
+        // 3. Ambil SEMUA master list pada factory QCO tersebut
+        $allMasterListsQuery = qco___preparation_list::with('department')
+            ->where('factory_code', $qcoRecord->factory_code)
+            ->get()
             ->reject(function ($item) use ($whereNot) {
                 return optional($item->department)->nama === $whereNot;
             })->values();
@@ -461,9 +474,10 @@ class qcoDashboardController extends Controller
             'validation_remarks.max' => 'Remarks maksimal 2000 karakter.',
         ]);
 
+        $factoryCode = FactoryContext::current($user, $request);
         $preparation = qco___preparation::find($id);
 
-        if (!$preparation) {
+        if (!$preparation || !qco::where('factory_code', $factoryCode)->where('id', $preparation->id_qco)->exists()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Data tidak ditemukan.'
@@ -493,10 +507,18 @@ class qcoDashboardController extends Controller
             'act_co' => 'required', // sesuaikan tipenya jika perlu (misal: numeric)
         ]);
 
+        $factoryCode = FactoryContext::current($request->user(), $request);
         $act_co = $request->act_co;
         $id_qco = $request->id_qco;
 
         try {
+            if (!qco::where('factory_code', $factoryCode)->where('id', $id_qco)->exists()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'QCO TIDAK TERDAFTAR!'
+                ], 404);
+            }
+
             $qco_status = qco___status::where('id_qco', $id_qco)->first();
 
             if (!$qco_status) {
@@ -532,8 +554,9 @@ class qcoDashboardController extends Controller
     public function sendReminder(Request $request)
     {
         try {
-            // Menjalankan Artisan command
-            Artisan::call('qco:send-morning-reminder');
+            $factoryCode = FactoryContext::current($request->user(), $request);
+            // Menjalankan Artisan command khusus factory aktif
+            Artisan::call('qco:send-morning-reminder', ['--factory' => $factoryCode]);
 
             return response()->json([
                 'status' => 'success',
@@ -547,11 +570,12 @@ class qcoDashboardController extends Controller
         }
     }
     public function cancelQCO(Request $request, QcoService $qcoService) {
+        $factoryCode = FactoryContext::current($request->user(), $request);
         $id_qco = $request->id_qco;
 
         try {
             // 1. Ambil data beserta relasinya
-            $qco = qco::with('cell_info')->where('id', $id_qco)->first();
+            $qco = qco::with('cell_info')->where('factory_code', $factoryCode)->where('id', $id_qco)->first();
 
             if (!$qco) {
                 return response()->json([
@@ -585,8 +609,9 @@ class qcoDashboardController extends Controller
     }
     public function updateStatusCancel(Request $request) {
         try {
+            $factoryCode = FactoryContext::current($request->user(), $request);
             // Ambil nilai completion saja dari database untuk efisiensi memory
-            $qco = qco::select('completion')->where('id', $request->id_qco)->first();
+            $qco = qco::select('completion')->where('factory_code', $factoryCode)->where('id', $request->id_qco)->first();
 
             if (!$qco) {
                 return response()->json(['status' => 'error', 'message' => 'Data tidak ditemukan'], 404);
@@ -594,7 +619,7 @@ class qcoDashboardController extends Controller
 
             $status = ($qco->completion == 100) ? 'DONE' : 'NOT YET';
 
-            qco::where('id', $request->id_qco)->update(['status' => $status]);
+            qco::where('factory_code', $factoryCode)->where('id', $request->id_qco)->update(['status' => $status]);
 
             return response()->json([
                 'status' => 'success',
@@ -609,10 +634,11 @@ class qcoDashboardController extends Controller
     }
     public function update(Request $request, QcoService $qcoService) {
         $user = Auth::user();
+        $factoryCode = FactoryContext::current($user, $request);
         $edit_date = $request->edit_date;
         $id_qco_update = $request->id_qco_update;
 
-        $qco = qco::where('id', $id_qco_update)->first();
+        $qco = qco::where('factory_code', $factoryCode)->where('id', $id_qco_update)->first();
 
         if (!$qco) {
             return response()->json([
@@ -626,11 +652,13 @@ class qcoDashboardController extends Controller
 
         try {
             $qcoService->createQco([
+                'factory_code' => $qco->factory_code,
                 'nik' => $user->nik,
                 'change_over_date' => $edit_date,
                 'model' => $qco->model,
                 'cell' => $qco->cell,
                 'stage' => $qco->stage,
+                'description' => $qco->description ?? '-',
                 'status_plan' => 'rescheduled', // <-- SET STATUS PLAN
                 'parent_id'   => $qco->id,      // <-- ISI PARENT ID DARI ID LAMA
                 'option'      => 'Update',

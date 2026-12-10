@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Holiday;
+use App\Support\FactoryContext;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 
@@ -37,6 +38,7 @@ class SyncHolidayCommand extends Command
         }
 
         $synced = 0;
+        $factories = FactoryContext::codes();
 
         foreach ($holidays as $holiday) {
             // Filter hanya libur nasional (mengabaikan libur daerah seperti Bali)
@@ -44,10 +46,15 @@ class SyncHolidayCommand extends Command
                 continue;
             }
 
-            Holiday::updateOrCreate(
-                ['holiday_date' => $holiday['holiday_date']],
-                ['description' => $holiday['holiday_name']]
-            );
+            foreach ($factories as $factoryCode) {
+                Holiday::updateOrCreate(
+                    [
+                        'factory_code' => $factoryCode,
+                        'holiday_date' => $holiday['holiday_date'],
+                    ],
+                    ['description' => $holiday['holiday_name']]
+                );
+            }
 
             $synced++;
         }

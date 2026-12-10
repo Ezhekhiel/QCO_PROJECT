@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\UserDeviceToken;
+use App\Support\FactoryContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -90,12 +91,22 @@ class AuthApiController extends Controller
         $user->loadMissing(['department', 'role']);
         $deptName = $user->department?->nama;
         $isMaster = $user->isMaster();
+        $factoryCode = FactoryContext::normalize($user->factory_code) ?? FactoryContext::DEFAULT_CODE;
 
         return [
             'id' => $user->id,
             'name' => $user->name,
             'nik' => $user->nik,
             'email' => $user->email,
+            'factory_code' => $factoryCode,
+            'factory_name' => FactoryContext::labelFor($factoryCode),
+            'available_factories' => $isMaster
+                ? FactoryContext::available()->map(fn ($f) => [
+                    'code' => $f->code,
+                    'name' => $f->name,
+                    'short_name' => $f->short_name,
+                ])->values()->all()
+                : [],
             'department_id' => $user->department_id,
             'department_name' => $deptName,
             'role_id' => $user->role_id,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\cell_info;
+use App\Support\FactoryContext;
 use Illuminate\Http\Request;
 
 class CellInfoController extends Controller
@@ -12,9 +13,10 @@ class CellInfoController extends Controller
         return view('cell_info.index'); // Tampilan Blade utama
     }
 
-    public function main()
+    public function main(Request $request)
     {
-        $data = cell_info::orderby('area')->get();
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $data = cell_info::where('factory_code', $factoryCode)->orderby('area')->get();
         return response()->json([
             'success' => true,
             'data' => $data
@@ -23,6 +25,8 @@ class CellInfoController extends Controller
 
     public function store(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $request->validate([
             'building' => 'required|string|max:255',
             'area'     => 'required|string|max:255',
@@ -31,10 +35,11 @@ class CellInfoController extends Controller
         ]);
 
         cell_info::create([
-            'building' => $request->building,
-            'area'     => $request->area,
-            'eol'      => $request->eol ?? 0,
-            'mp'       => $request->mp ?? 0,
+            'factory_code' => $factoryCode,
+            'building'     => $request->building,
+            'area'         => $request->area,
+            'eol'          => $request->eol ?? 0,
+            'mp'           => $request->mp ?? 0,
         ]);
 
         return response()->json([
@@ -43,9 +48,10 @@ class CellInfoController extends Controller
         ]);
     }
 
-    public function edit($id)
+    public function edit(Request $request, $id)
     {
-        $cell = cell_info::find($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $cell = cell_info::where('factory_code', $factoryCode)->find($id);
         if (!$cell) {
             return response()->json(['success' => false, 'message' => 'Data tidak ditemukan'], 404);
         }
@@ -58,7 +64,8 @@ class CellInfoController extends Controller
 
     public function update(Request $request, $id)
     {
-        $cell = cell_info::find($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $cell = cell_info::where('factory_code', $factoryCode)->find($id);
         if (!$cell) {
             return response()->json(['success' => false, 'message' => 'Data tidak ditemukan'], 404);
         }
@@ -83,9 +90,10 @@ class CellInfoController extends Controller
         ]);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $cell = cell_info::find($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $cell = cell_info::where('factory_code', $factoryCode)->find($id);
         if (!$cell) {
             return response()->json(['success' => false, 'message' => 'Data tidak ditemukan'], 404);
         }

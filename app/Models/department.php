@@ -13,7 +13,7 @@ class department extends Model
     // Tambahkan baris ini agar Laravel tahu nama tabel yang benar di database
     protected $table = 'departments';
 
-    protected $fillable = ['nama'];
+    protected $fillable = ['nama', 'factory_code'];
 
     // Relasi ke User
     public function users(): HasMany

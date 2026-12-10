@@ -15,36 +15,43 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\QcoService;
+use App\Support\FactoryContext;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 
 class QcoController extends Controller
 {
     public function form(Request $request)
     {
-            // Ambil data user yang sedang login
+        // Ambil data user yang sedang login
         $user = Auth::user();
         $user->load(['department', 'role']);
         $department = $user->department?->nama;
         $isMaster = $user->isMaster();
-        // Cek manual department_id (misal: hanya departemen dengan ID 1 yang boleh akses)
+        $factoryCode = FactoryContext::current($user, $request);
+
         $selectedCells = $request->input('cell', []);
 
         $currentMonth = $request->input('month') ? $request->input('month') . '-01' : Carbon::now()->format('Y-m-d');
-        // Ambil data qco berdasarkan rentang bulan yang sedang aktif di kalender
+        // Ambil data qco berdasarkan rentang bulan yang sedang aktif di kalender & factory aktif
         $start = Carbon::parse($currentMonth)->startOfMonth()->startOfWeek(Carbon::SUNDAY);
         $end = Carbon::parse($currentMonth)->endOfMonth()->endOfWeek(Carbon::SATURDAY);
 
-         $qcoList = qco::with(['qco_status','user', 'user.department', 'user.role','preparations','cell_info','preparations.preparation_file','preparations.user'])
-                ->whereBetween('change_over_date', [$start, $end])
-                ->whereHas('user.department', function ($query) {
-                        // Ganti 'PLANNER' dengan nama department yang ingin dicari
-                        $query->where('nama', 'PLANNER');
-                    })
-                // 2. Ubah when() agar menggunakan whereIn jika $selectedCells tidak kosong
-                ->when(!empty($selectedCells), function ($query) use ($selectedCells) {
-                        return $query->whereIn('cell', $selectedCells);
-                    })
-                ->get();
+        $qcoList = qco::with(['qco_status', 'user', 'user.department', 'user.role', 'preparations', 'cell_info', 'preparations.preparation_file', 'preparations.user'])
+            ->where('factory_code', $factoryCode)
+            ->whereBetween('change_over_date', [$start, $end])
+            ->whereHas('user', function ($query) {
+                $query->where('is_master', true)
+                    ->orWhere('nik', '187225')
+                    ->orWhereHas('department', function ($dq) {
+                        $dq->where('nama', 'PLANNER');
+                    });
+            })
+            ->when(!empty($selectedCells), function ($query) use ($selectedCells) {
+                return $query->whereIn('cell', $selectedCells);
+            })
+            ->get();
+
         // 2. Filter / buang data berdasarkan department dan stage-nya (Master melihat semua stage)
         if (!$isMaster && $department === 'DEVELOPMENT') {
             $qcoList = $qcoList->reject(function ($item) {
@@ -59,8 +66,8 @@ class QcoController extends Controller
         }
 
         $list = $isMaster
-            ? qco___preparation_list::with('department')->orderBy('department_id')->get()
-            : qco___preparation_list::where('department_id', $user->department_id)->get();
+            ? qco___preparation_list::with('department')->where('factory_code', $factoryCode)->orderBy('department_id')->get()
+            : qco___preparation_list::where('factory_code', $factoryCode)->where('department_id', $user->department_id)->get();
 
         // Tambahkan perhitungan persentase ke setiap objek di dalam $qcoList
         $qcoList = $qcoList->map(function ($qco) use ($list, $isMaster) {
@@ -91,23 +98,26 @@ class QcoController extends Controller
 
             return $qco;
         });
-        $cell = cell_info::get();
+        $cell = cell_info::where('factory_code', $factoryCode)->get();
         return view('qco.form', compact('qcoList', 'currentMonth','cell','list'));
     }
 
     public function store(Request $request, QcoService $qcoService)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $request->validate([
             'nik' => 'required',
             'change_over_date' => 'required|date',
             'model' => 'required|string',
-            'cell' => 'required|integer',
+            'cell' => ['required', 'integer', Rule::exists('cell_info', 'id')->where('factory_code', $factoryCode)],
             'stage' => 'required|string',
             'description' => 'required|string',
             'no_preparation' => 'nullable|boolean',
             'status_plan' => 'nullable|string',
         ]);
         $data = array_merge($request->all(), [
+            'factory_code' => $factoryCode,
             'no_preparation' => $request->boolean('no_preparation'),
         ]);
 
@@ -127,14 +137,17 @@ class QcoController extends Controller
     }
     public function store_preparation(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $request->validate([
             'id_qco' => 'required',
             'items' => 'required|array',
-            // Ubah 'nullable' menjadi 'required' dan pastikan berupa array dengan minimal 1 file
+            'items.*.id_list' => ['required', 'integer', Rule::exists('qco___preparation_list', 'id')->where('factory_code', $factoryCode)],
             'items.*.files' => 'required|array|min:1',
             'items.*.files.*' => 'required|mimes:jpg,jpeg,png,pdf,xls,xlsx|max:10240',
         ], [
             // Custom pesan error agar lebih mudah dibaca (opsional)
+            'items.*.id_list.exists' => 'Item checklist tidak sesuai factory aktif.',
             'items.*.files.required' => 'Setiap item yang dipilih wajib melampirkan file.',
             'items.*.files.min' => 'Setiap item yang dipilih minimal harus memiliki 1 file lampiran.',
             'items.*.files.*.mimes' => 'Format file tidak valid (diizinkan: jpg, jpeg, png, pdf, xls, xlsx).',
@@ -142,6 +155,14 @@ class QcoController extends Controller
         ]);
 
         $idQco = $request->id_qco;
+
+        $qcoRecord = qco::where('factory_code', $factoryCode)->find($idQco);
+        if (!$qcoRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'QCO tidak ditemukan pada factory aktif.'
+            ], 404);
+        }
 
         // Gunakan Database Transaction untuk mengamankan proses
         DB::beginTransaction();
@@ -215,14 +236,17 @@ class QcoController extends Controller
                 }
             }
 
-            $stage = qco::where('id', $idQco)->value('stage');
+            $qcoInfo = qco::where('factory_code', $factoryCode)->find($idQco);
+            $stage = $qcoInfo?->stage;
             if (!$stage) {
                 throw new \Exception('QCO tidak terdaftar!');
             }
 
             $whereNot = ($stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
 
-            $count_list = qco___preparation_list::whereRelation('department', 'nama', '!=', $whereNot)->count();
+            $count_list = qco___preparation_list::where('factory_code', $qcoInfo->factory_code)
+                ->whereRelation('department', 'nama', '!=', $whereNot)
+                ->count();
             $jumlah_preparation = qco___preparation::where('id_qco', $idQco)->count();
             $jumlah_completion = ($count_list > 0) ? ($jumlah_preparation / $count_list) * 100 : 0;
             $jumlah_completion = round($jumlah_completion, 2);
@@ -267,8 +291,17 @@ class QcoController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id_qco, $id_list)
+    public function destroy(Request $request, $id_qco, $id_list)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $qcoRecord = qco::where('factory_code', $factoryCode)->find($id_qco);
+        if (!$qcoRecord) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data QCO tidak ditemukan pada factory aktif.'
+            ], 404);
+        }
+
         // 1. Hapus data preparation
 
         $preparation = qco___preparation::where([
@@ -309,8 +342,11 @@ class QcoController extends Controller
             $preparation->delete();
         }
 
-        // 3. Hitung ulang persentase
-        $count_list = qco___preparation_list::count();
+        // 3. Hitung ulang persentase (scoped by factory_code & stage)
+        $whereNot = ($qcoRecord->stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';
+        $count_list = qco___preparation_list::where('factory_code', $qcoRecord->factory_code)
+            ->whereRelation('department', 'nama', '!=', $whereNot)
+            ->count();
         $jumlah_preparation = qco___preparation::where('id_qco', $id_qco)->count();
         $jumlah_completion = ($count_list > 0) ? ($jumlah_preparation / $count_list) * 100 : 0;
         $jumlah_completion = round($jumlah_completion, 2);

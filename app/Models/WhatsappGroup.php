@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class WhatsappGroup extends Model
 {
-    protected $fillable = ['code_group', 'name', 'is_default'];
+    protected $fillable = ['code_group', 'name', 'is_default', 'factory_code'];
 
     protected $casts = [
         'is_default' => 'boolean',

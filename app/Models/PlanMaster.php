@@ -20,6 +20,7 @@ class PlanMaster extends Model
         'qty',
         'assembly_start_date',
         'stitching_start_date',
+        'factory_code',
     ];
 
     protected $casts = [

@@ -7,6 +7,7 @@ use App\Models\qco___status;
 use App\Models\qco___preparation;
 use App\Models\qco___preparation_files;
 use App\Models\qco___preparation_list;
+use App\Support\FactoryContext;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,8 +24,12 @@ class QcoService {
         $noPreparation = filter_var($data['no_preparation'] ?? false, FILTER_VALIDATE_BOOLEAN);
         unset($data['no_preparation']);
 
-        // Cek data eksis (sesuaikan jika perlu per cell/area)
-        $exist_qco = qco::where('change_over_date', $data['change_over_date'])
+        $factoryCode = FactoryContext::normalize($data['factory_code'] ?? null) ?? FactoryContext::current();
+        $data['factory_code'] = $factoryCode;
+
+        // Cek data eksis per factory pada tanggal & model yang sama
+        $exist_qco = qco::where('factory_code', $factoryCode)
+            ->where('change_over_date', $data['change_over_date'])
             ->where('model', $data['model'])
             ->exists();
 
@@ -70,9 +75,10 @@ class QcoService {
                         'completion_date' => $now->format('Y-m-d H:i:s'),
                     ]);
                     $kecuali_departement = $data['stage'] == "Mass Production" ? "DEVELOPMENT" : "PE";
-                    $listIds = qco___preparation_list::whereDoesntHave('department', function ($query) use ($kecuali_departement) {
-                        $query->where('nama', $kecuali_departement);
-                    })->pluck('id');
+                    $listIds = qco___preparation_list::where('factory_code', $factoryCode)
+                        ->whereDoesntHave('department', function ($query) use ($kecuali_departement) {
+                            $query->where('nama', $kecuali_departement);
+                        })->pluck('id');
 
                     if ($listIds->isNotEmpty()) {
                         $nik = \Illuminate\Support\Facades\Auth::user()?->nik;
@@ -142,6 +148,7 @@ class QcoService {
 
         try {
             $this->whatsappService->sendEventMessage($eventKey, $message, [
+                'factory_code' => $qco->factory_code,
                 'qco_id' => $qco->id,
                 'stage' => $qco->stage,
                 'model' => $qco->model,
@@ -166,6 +173,7 @@ class QcoService {
 
         // Kirim pesan menggunakan service WhatsApp yang ada
         $this->whatsappService->sendEventMessage('qco_cancelled', $message, [
+            'factory_code' => $data['factory_code'] ?? FactoryContext::current(),
             'qco_id' => $data['id'] ?? null,
             'stage' => $data['stage'] ?? null,
             'model' => $data['model'] ?? null,

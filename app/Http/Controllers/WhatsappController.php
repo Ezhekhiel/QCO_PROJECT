@@ -7,9 +7,11 @@ use App\Models\WhatsappLog;
 use App\Models\WhatsappRoute;
 use App\Models\WhatsappSetting;
 use App\Services\WhatsappService;
+use App\Support\FactoryContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 
 class WhatsappController extends Controller
 {
@@ -52,12 +54,21 @@ class WhatsappController extends Controller
     }
 
     // 1. Tampilkan Halaman Daftar Grup, Routing Event, Mode, & Log Pesan
-    public function index()
+    public function index(Request $request)
     {
-        $groups = WhatsappGroup::orderByDesc('is_default')->orderByDesc('id')->get();
-        $routes = WhatsappRoute::with('groups')->orderBy('id')->get();
-        $setting = WhatsappSetting::current()->load('testGroup');
-        $logs = WhatsappLog::latest()->paginate(15);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        WhatsappRoute::ensureDefaultsForFactory($factoryCode);
+
+        $groups = WhatsappGroup::where('factory_code', $factoryCode)
+            ->orderByDesc('is_default')
+            ->orderByDesc('id')
+            ->get();
+        $routes = WhatsappRoute::with('groups')
+            ->where('factory_code', $factoryCode)
+            ->orderBy('id')
+            ->get();
+        $setting = WhatsappSetting::current($factoryCode)->load('testGroup');
+        $logs = WhatsappLog::where('factory_code', $factoryCode)->latest()->paginate(15);
 
         $gatewayPresets = $this->allowedGatewayUrls();
         $defaultGatewayUrl = $gatewayPresets[0] ?? 'http://localhost:50521';
@@ -170,12 +181,16 @@ class WhatsappController extends Controller
                 $synced = 0;
 
                 if (isset($result['data']) && is_array($result['data'])) {
+                    $factoryCode = FactoryContext::current($request->user(), $request);
                     foreach ($result['data'] as $group) {
                         if (empty($group['id'])) {
                             continue;
                         }
                         WhatsappGroup::updateOrCreate(
-                            ['code_group' => $group['id']],
+                            [
+                                'factory_code' => $factoryCode,
+                                'code_group' => $group['id'],
+                            ],
                             ['name' => $group['name'] ?? 'Grup WhatsApp']
                         );
                         $synced++;
@@ -194,19 +209,28 @@ class WhatsappController extends Controller
     // 5. Tambah WhatsApp Group dari Form
     public function storeGroup(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'code_group' => ['required', 'string', 'max:255', 'regex:/^.+@g\.us$/i', 'unique:whatsapp_groups,code_group'],
+            'code_group' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/^.+@g\.us$/i',
+                Rule::unique('whatsapp_groups', 'code_group')->where('factory_code', $factoryCode),
+            ],
         ], [
             'name.required' => 'Nama grup wajib diisi.',
             'code_group.required' => 'Group ID (JID) wajib diisi.',
             'code_group.regex' => 'Format Group ID (JID) harus diakhiri dengan @g.us (contoh: 120363xxxxxx@g.us).',
-            'code_group.unique' => 'Group ID (JID) tersebut sudah terdaftar di database.',
+            'code_group.unique' => 'Group ID (JID) tersebut sudah terdaftar di factory ini.',
         ]);
 
-        $hasDefault = WhatsappGroup::where('is_default', true)->exists();
+        $hasDefault = WhatsappGroup::where('factory_code', $factoryCode)->where('is_default', true)->exists();
 
         $group = WhatsappGroup::create([
+            'factory_code' => $factoryCode,
             'name' => trim($validated['name']),
             'code_group' => trim($validated['code_group']),
             'is_default' => !$hasDefault,
@@ -222,16 +246,25 @@ class WhatsappController extends Controller
     // 6. Update WhatsApp Group
     public function updateGroup(Request $request, $id)
     {
-        $group = WhatsappGroup::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $group = WhatsappGroup::where('factory_code', $factoryCode)->findOrFail($id);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'code_group' => ['required', 'string', 'max:255', 'regex:/^.+@g\.us$/i', 'unique:whatsapp_groups,code_group,' . $group->id],
+            'code_group' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/^.+@g\.us$/i',
+                Rule::unique('whatsapp_groups', 'code_group')
+                    ->where('factory_code', $factoryCode)
+                    ->ignore($group->id),
+            ],
         ], [
             'name.required' => 'Nama grup wajib diisi.',
             'code_group.required' => 'Group ID (JID) wajib diisi.',
             'code_group.regex' => 'Format Group ID (JID) harus diakhiri dengan @g.us.',
-            'code_group.unique' => 'Group ID (JID) sudah dipakai grup lain.',
+            'code_group.unique' => 'Group ID (JID) sudah dipakai grup lain di factory ini.',
         ]);
 
         $group->update([
@@ -247,14 +280,15 @@ class WhatsappController extends Controller
     }
 
     // 7. Hapus WhatsApp Group
-    public function destroyGroup($id)
+    public function destroyGroup(Request $request, $id)
     {
-        $group = WhatsappGroup::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $group = WhatsappGroup::where('factory_code', $factoryCode)->findOrFail($id);
         $wasDefault = (bool) $group->is_default;
         $group->delete();
 
         if ($wasDefault) {
-            $nextGroup = WhatsappGroup::first();
+            $nextGroup = WhatsappGroup::where('factory_code', $factoryCode)->first();
             if ($nextGroup) {
                 $nextGroup->update(['is_default' => true]);
             }
@@ -267,12 +301,13 @@ class WhatsappController extends Controller
     }
 
     // 8. Jadikan grup sebagai Default Fallback
-    public function setDefaultGroup($id)
+    public function setDefaultGroup(Request $request, $id)
     {
-        $group = WhatsappGroup::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $group = WhatsappGroup::where('factory_code', $factoryCode)->findOrFail($id);
 
-        DB::transaction(function () use ($group) {
-            WhatsappGroup::query()->update(['is_default' => false]);
+        DB::transaction(function () use ($factoryCode, $group) {
+            WhatsappGroup::where('factory_code', $factoryCode)->update(['is_default' => false]);
             $group->update(['is_default' => true]);
         });
 
@@ -285,17 +320,23 @@ class WhatsappController extends Controller
     // 9. Update Mode Pengiriman (Running vs Testing / Sandbox)
     public function updateSettings(Request $request)
     {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+
         $validated = $request->validate([
             'mode' => ['required', 'in:running,testing'],
-            'test_group_id' => ['nullable', 'required_if:mode,testing', 'exists:whatsapp_groups,id'],
+            'test_group_id' => [
+                'nullable',
+                'required_if:mode,testing',
+                Rule::exists('whatsapp_groups', 'id')->where('factory_code', $factoryCode),
+            ],
         ], [
             'mode.required' => 'Mode pengiriman wajib dipilih.',
             'mode.in' => 'Mode pengiriman tidak valid.',
             'test_group_id.required_if' => 'Pilih Group Testing terlebih dahulu sebelum mengaktifkan Mode Testing.',
-            'test_group_id.exists' => 'Group Testing yang dipilih tidak valid.',
+            'test_group_id.exists' => 'Group Testing yang dipilih tidak valid untuk factory ini.',
         ]);
 
-        $setting = WhatsappSetting::current();
+        $setting = WhatsappSetting::current($factoryCode);
         $setting->update([
             'mode' => $validated['mode'],
             'test_group_id' => $validated['test_group_id'] ?: null,
@@ -313,12 +354,13 @@ class WhatsappController extends Controller
     // 10. Simpan Mapping Event -> Grup Tujuan & Status Aktif
     public function updateRoute(Request $request, $id)
     {
-        $route = WhatsappRoute::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $route = WhatsappRoute::where('factory_code', $factoryCode)->findOrFail($id);
 
         $validated = $request->validate([
             'is_active' => ['required', 'boolean'],
             'group_ids' => ['nullable', 'array'],
-            'group_ids.*' => ['integer', 'exists:whatsapp_groups,id'],
+            'group_ids.*' => ['integer', Rule::exists('whatsapp_groups', 'id')->where('factory_code', $factoryCode)],
         ]);
 
         $route->update([
@@ -336,14 +378,16 @@ class WhatsappController extends Controller
     // 11. Test kirim langsung ke grup tertentu (Daftar Grup)
     public function testSendGroup(Request $request, $id, WhatsappService $whatsappService)
     {
-        $group = WhatsappGroup::findOrFail($id);
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $group = WhatsappGroup::where('factory_code', $factoryCode)->findOrFail($id);
         $gatewayUrl = $this->resolveGatewayUrl($request->input('gateway_url'));
 
         $sent = $whatsappService->sendGroupMessage(
-            "✅ Test koneksi langsung ke grup *{$group->name}* dari QCO System pada " . now()->format('d/m/Y H:i:s'),
+            "✅ Test koneksi langsung ke grup *{$group->name}* ({$factoryCode}) dari QCO System pada " . now()->format('d/m/Y H:i:s'),
             $group->code_group,
             'manual_test_group',
-            $gatewayUrl
+            $gatewayUrl,
+            $factoryCode
         );
 
         if ($sent) {
@@ -360,10 +404,11 @@ class WhatsappController extends Controller
     }
 
     // 12. Test kirim berdasarkan Event Routing & Mode (Running / Testing)
-    public function testEventRoute($id, WhatsappService $whatsappService)
+    public function testEventRoute(Request $request, $id, WhatsappService $whatsappService)
     {
-        $route = WhatsappRoute::with('groups')->findOrFail($id);
-        $setting = WhatsappSetting::current()->load('testGroup');
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $route = WhatsappRoute::with('groups')->where('factory_code', $factoryCode)->findOrFail($id);
+        $setting = WhatsappSetting::current($factoryCode)->load('testGroup');
 
         if (!$route->is_active) {
             return response()->json([
@@ -379,12 +424,14 @@ class WhatsappController extends Controller
             ], 422);
         }
 
-        $sampleMsg = "🔔 *SIMULASI EVENT: {$route->label}*\n"
+        $sampleMsg = "🔔 *SIMULASI EVENT ({$factoryCode}): {$route->label}*\n"
             . "Event Key: `{$route->event_key}`\n"
             . 'Waktu: ' . now()->format('d/m/Y H:i:s') . "\n"
             . 'Pesan ini dikirim untuk menguji routing grup & mode pengiriman.';
 
-        $sent = $whatsappService->sendEventMessage($route->event_key, $sampleMsg);
+        $sent = $whatsappService->sendEventMessage($route->event_key, $sampleMsg, [
+            'factory_code' => $factoryCode,
+        ]);
 
         if ($sent) {
             $targetDesc = $setting->mode === 'testing'
@@ -427,10 +474,16 @@ class WhatsappController extends Controller
         $request->validate([
             'code_group' => 'required|string|max:255',
             'name' => 'required|string|max:255',
+            'factory_code' => 'nullable|string|max:20',
         ]);
 
+        $factoryCode = FactoryContext::normalize($request->input('factory_code')) ?? FactoryContext::DEFAULT_CODE;
+
         WhatsappGroup::updateOrCreate(
-            ['code_group' => $request->code_group],
+            [
+                'factory_code' => $factoryCode,
+                'code_group' => $request->code_group,
+            ],
             ['name' => $request->name]
         );
 

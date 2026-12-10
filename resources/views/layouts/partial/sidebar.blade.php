@@ -9,7 +9,7 @@
                 class="brand-image rounded-circle bg-white p-1 shadow-sm" />
             <!--end::Brand Image-->
             <!--begin::Brand Text-->
-            <span class="brand-text fw-semibold">PT. PWI 2</span>
+            <span class="brand-text fw-semibold">{{ \App\Support\FactoryContext::currentFactory()->short_name }}</span>
             <!--end::Brand Text-->
         </a>
         <!--end::Brand Link-->

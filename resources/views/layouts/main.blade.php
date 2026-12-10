@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="apple-touch-icon" sizes="76x76" href="{{ asset('assets/img/Logo PWI.png') }}" />
     <link rel="icon" type="image/png" href="{{ asset('assets/img/Logo PWI.png') }}" />
-    <title>PT. Parkland World Indonesia 2</title>
+    <title>{{ \App\Support\FactoryContext::currentFactory()->name }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <!--begin::Accessibility Meta Tags-->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
