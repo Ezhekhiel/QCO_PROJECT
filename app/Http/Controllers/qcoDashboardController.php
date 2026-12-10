@@ -79,7 +79,14 @@ class qcoDashboardController extends Controller
         $list = qco___preparation_list::with('department')->orderBy('department_id')->get();
 
         $cell = cell_info::get();
-        $planMaster = PlanMaster::whereBetween('stitching_start_date', [$start, $end])->get();
+        $selectedCellAreas = !empty($selectedCells)
+            ? $cell->whereIn('id', $selectedCells)->pluck('area')->values()->all()
+            : [];
+        $monthStart = Carbon::parse($currentMonth)->startOfMonth()->toDateString();
+        $monthEnd = Carbon::parse($currentMonth)->endOfMonth()->toDateString();
+        $planMaster = PlanMaster::whereBetween('stitching_start_date', [$monthStart, $monthEnd])
+            ->when(!empty($selectedCellAreas), fn ($q) => $q->whereIn('cell', $selectedCellAreas))
+            ->get();
         $reporting = $this->buildReportingData($qcoList, $list, $currentMonth);
 
         return view('qco.index', compact('qcoList', 'currentMonth', 'cell', 'list', 'planMaster', 'reporting'));

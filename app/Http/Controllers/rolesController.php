@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\department;
 use App\Models\Role;
+use Illuminate\Support\Facades\Schema;
 
 class rolesController extends Controller
 {
@@ -48,14 +49,17 @@ class rolesController extends Controller
         ]);
 
         try {
+            $defaults = [];
+            if (Schema::hasColumn('roles', 'is_master')) {
+                $defaults['is_master'] = strtolower(trim((string) $request->role)) === 'master';
+            }
+
             $role = Role::firstOrCreate(
                 [
                     'name' => $request->role,
                     'department_id' => $request->department_id,
                 ],
-                [
-                    'is_master' => strtolower(trim((string) $request->role)) === 'master',
-                ]
+                $defaults
             );
 
             if (!$role->wasRecentlyCreated) {
@@ -127,11 +131,14 @@ class rolesController extends Controller
 
         try {
             $role = Role::findOrFail($id);
-            $role->update([
+            $updateData = [
                 'name'          => $request->role,
                 'department_id' => $request->department_id,
-                'is_master'     => strtolower(trim((string) $request->role)) === 'master',
-            ]);
+            ];
+            if (Schema::hasColumn('roles', 'is_master')) {
+                $updateData['is_master'] = strtolower(trim((string) $request->role)) === 'master';
+            }
+            $role->update($updateData);
 
             return response()->json([
                 'success' => true,

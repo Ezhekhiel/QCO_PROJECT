@@ -2134,18 +2134,44 @@ body[data-bs-theme="dark"] .qco-cal-count-pill {
 }
 
 /* QCO Chain Row Highlights Dark Mode */
-body[data-bs-theme="dark"] .qco-row.is-focused td {
-    background-color: rgba(59, 130, 246, 0.18) !important;
-    border-top-color: #60a5fa !important;
-    border-bottom-color: #60a5fa !important;
+body[data-bs-theme="dark"] #detail-content .qco-row.is-focused td {
+    --bs-table-bg: rgba(56, 189, 248, 0.18);
+    --bs-table-striped-bg: rgba(56, 189, 248, 0.18);
+    --bs-table-hover-bg: rgba(56, 189, 248, 0.24);
+    --bs-table-color: #f8fafc;
+    --bs-table-striped-color: #f8fafc;
+    background-color: rgba(56, 189, 248, 0.18) !important;
+    color: #f8fafc !important;
+    border-top: 2px solid #38bdf8 !important;
+    border-bottom: 2px solid #38bdf8 !important;
 }
 
-body[data-bs-theme="dark"] .qco-row.is-related td {
-    background-color: rgba(96, 165, 250, 0.08) !important;
+body[data-bs-theme="dark"] #detail-content .qco-row.is-focused td .text-muted,
+body[data-bs-theme="dark"] #detail-content .qco-row.is-related td .text-muted {
+    color: #cbd5e1 !important;
 }
 
-body[data-bs-theme="dark"] tbody.has-selection .qco-row:not(.is-focused):not(.is-related) td {
-    opacity: 0.45;
+body[data-bs-theme="dark"] #detail-content .qco-row.is-related td {
+    --bs-table-bg: rgba(59, 130, 246, 0.14);
+    --bs-table-striped-bg: rgba(59, 130, 246, 0.14);
+    --bs-table-hover-bg: rgba(59, 130, 246, 0.2);
+    --bs-table-color: #e2e8f0;
+    --bs-table-striped-color: #e2e8f0;
+    background-color: rgba(59, 130, 246, 0.14) !important;
+    color: #e2e8f0 !important;
+    border-top: 1px dashed #60a5fa !important;
+    border-bottom: 1px dashed #60a5fa !important;
+}
+
+body[data-bs-theme="dark"] #detail-content tbody.has-selection .qco-row:not(.is-focused):not(.is-related) td {
+    --bs-table-bg: rgba(9, 15, 29, 0.78);
+    --bs-table-striped-bg: rgba(13, 21, 38, 0.78);
+    --bs-table-color: #94a3b8;
+    --bs-table-striped-color: #94a3b8;
+    background-color: rgba(9, 15, 29, 0.78) !important;
+    color: #94a3b8 !important;
+    border-color: rgba(148, 163, 184, 0.14) !important;
+    opacity: 0.6;
 }
 
 /* QCO Validation Options & Nav Tabs Dark Mode */

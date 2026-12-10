@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -61,7 +62,7 @@ class RegisteredUserController extends Controller
 
         try {
             $selectedRole = Role::findOrFail($request->role_id);
-            $isAssigningMaster = (bool) $selectedRole->is_master
+            $isAssigningMaster = (bool) ($selectedRole->is_master ?? false)
                 || strtolower(trim((string) $selectedRole->name)) === 'master';
 
             if ($isAssigningMaster && (string) Auth::user()?->nik !== '187225') {
@@ -71,15 +72,20 @@ class RegisteredUserController extends Controller
                 ], 403);
             }
 
-            $user = User::create([
+            $userData = [
                 'name'          => $request->name,
                 'nik'           => $request->nik,
                 'email'         => $request->email,
                 'password'      => Hash::make($request->password), // Hash password standar Laravel
                 'department_id' => $request->department_id,
                 'role_id'       => $request->role_id,
-                'is_master'     => $isAssigningMaster,
-            ]);
+            ];
+
+            if (Schema::hasColumn('users', 'is_master')) {
+                $userData['is_master'] = $isAssigningMaster;
+            }
+
+            $user = User::create($userData);
 
             return response()->json([
                 'success' => true,
@@ -149,15 +155,20 @@ class RegisteredUserController extends Controller
             ], 422);
         }
 
-        $isMasterRole = (bool) $selectedRole->is_master
+        $isMasterRole = (bool) ($selectedRole->is_master ?? false)
             || strtolower(trim((string) $selectedRole->name)) === 'master';
 
-        // Akun utama 187225 tetap menjaga flag is_master=true
-        $targetUser->update([
+        $updatePayload = [
             'department_id' => $validated['department_id'],
             'role_id'       => $validated['role_id'],
-            'is_master'     => ((string) $targetUser->nik === '187225') ? true : $isMasterRole,
-        ]);
+        ];
+
+        if (Schema::hasColumn('users', 'is_master')) {
+            // Akun utama 187225 tetap menjaga flag is_master=true
+            $updatePayload['is_master'] = ((string) $targetUser->nik === '187225') ? true : $isMasterRole;
+        }
+
+        $targetUser->update($updatePayload);
 
         return response()->json([
             'success' => true,
@@ -174,7 +185,10 @@ class RegisteredUserController extends Controller
 
         $query = Role::where('department_id', $departmentId);
         if ((string) Auth::user()?->nik !== '187225') {
-            $query->where('is_master', false)->whereRaw('LOWER(name) != ?', ['master']);
+            if (Schema::hasColumn('roles', 'is_master')) {
+                $query->where('is_master', false);
+            }
+            $query->whereRaw('LOWER(name) != ?', ['master']);
         }
         $roles = $query->get();
 

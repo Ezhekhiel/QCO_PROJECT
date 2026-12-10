@@ -23,12 +23,10 @@
             color: #111827;
         }
 
-        /* Baris yang TIDAK terpilih: abu-abu sedang (tidak terlalu gelap) */
+        /* Baris yang TIDAK terpilih (Light Mode fallback) */
         tbody.has-selection .qco-row:not(.is-focused):not(.is-related) td {
             background-color: #f4f4f4 !important;
-            /* abu-abu sedang */
-            color: #cfcfcf !important;
-            /* teks abu tua agar tetap terbaca */
+            color: #6c757d !important;
             border-color: #c8c8c8 !important;
         }
 

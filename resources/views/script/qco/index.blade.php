@@ -1,5 +1,6 @@
 <script>
     window.globalData = {
+        currentMonth: @json(\Carbon\Carbon::parse($currentMonth ?? now())->format('Y-m')),
         qcoList: @json($qcoList),
         listPreparation: @json($list),
         planMasterData: @json($planMaster),
@@ -250,30 +251,50 @@
         const tbody = $('#planMasterBody');
         const thead = $('#planMasterHeader');
 
-        // 1. Generate Header Tanggal (1 sampai 30 November 2026)
+        // 1. Generate Header Tanggal Dinamis sesuai bulan yang dipilih
+        const [yearStr, monthStr] = String(window.globalData.currentMonth || '').split('-');
+        const nowRef = new Date();
+        const year = Number(yearStr) || nowRef.getFullYear();
+        const month = Number(monthStr) || (nowRef.getMonth() + 1);
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+        const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+
         let headerHtml =
             `<tr><th scope="col" style="width: 80px;">Cell</th><th scope="col" style="width: 140px;">OPTION</th>`;
 
         let dates = [];
-        for (let i = 1; i <= 30; i++) {
+        for (let i = 1; i <= daysInMonth; i++) {
             let dayStr = String(i).padStart(2, '0');
-            let formattedDate = `2026-11-${dayStr}`;
+            let formattedDate = `${monthPrefix}-${dayStr}`;
             dates.push(formattedDate);
 
-            // Format tampilan tanggal (misal: 01-Nov)
-            let dateObj = new Date(formattedDate);
-            let monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
-            let label = `${dayStr}-${monthNames[dateObj.getMonth()]}`;
+            let label = `${dayStr}-${monthNames[month - 1]}`;
             headerHtml += `<th scope="col">${label}</th>`;
         }
         headerHtml += `</tr>`;
         thead.html(headerHtml);
 
-        // 2. Ambil Unique Cells dari window.globalData.planMasterData
-        let uniqueCells = [...new Set(window.globalData.planMasterData.map(item => item.cell))];
+        // 2. Ambil Unique Cells pada bulan terpilih (dari Plan Master & QCO)
+        const monthPlanData = (window.globalData.planMasterData || []).filter(item => {
+            let itemDate = item.stitching_start_date ? String(item.stitching_start_date).substring(0, 10) : '';
+            return itemDate.startsWith(monthPrefix);
+        });
+        const monthQcoData = (window.globalData.qcoListData || []).filter(item => {
+            let qcoDate = item.change_over_date ? String(item.change_over_date).substring(0, 10) : '';
+            let actDate = item.qco_status && item.qco_status.actual_change_over
+                ? String(item.qco_status.actual_change_over).substring(0, 10)
+                : '';
+            return qcoDate.startsWith(monthPrefix) || actDate.startsWith(monthPrefix);
+        });
+
+        let uniqueCells = [...new Set([
+            ...monthPlanData.map(item => item.cell).filter(Boolean),
+            ...monthQcoData.map(item => item.cell_info ? item.cell_info.area : null).filter(Boolean)
+        ])].sort();
 
         if (uniqueCells.length === 0) {
-            tbody.html(`<tr><td colspan="32" class="text-center">Tidak ada data master plan.</td></tr>`);
+            tbody.html(`<tr><td colspan="${daysInMonth + 2}" class="text-center">Tidak ada data master plan pada bulan ini.</td></tr>`);
             return;
         }
 
@@ -288,8 +309,8 @@
             bodyHtml += `<td class="fw-bold bg-light">MASTER PLAN</td>`;
 
             dates.forEach(dateStr => {
-                let matchedPlans = window.globalData.planMasterData.filter(item => {
-                    let itemDate = item.stitching_start_date.substring(0, 10);
+                let matchedPlans = monthPlanData.filter(item => {
+                    let itemDate = item.stitching_start_date ? String(item.stitching_start_date).substring(0, 10) : '';
                     return item.cell === cellName && itemDate === dateStr;
                 });
 
@@ -305,15 +326,14 @@
 
             dates.forEach(dateStr => {
                 // Ambil master models untuk perbandingan badge merah
-                let masterModels = window.globalData.planMasterData.filter(item => {
-                    let itemDate = item.stitching_start_date.substring(0, 10);
+                let masterModels = monthPlanData.filter(item => {
+                    let itemDate = item.stitching_start_date ? String(item.stitching_start_date).substring(0, 10) : '';
                     return item.cell === cellName && itemDate === dateStr;
                 }).map(item => item.model);
 
-                let matchedQcos = window.globalData.qcoListData.filter(item => {
+                let matchedQcos = monthQcoData.filter(item => {
                     let qcoCell = item.cell_info ? item.cell_info.area : null;
-                    let qcoDate = item.change_over_date ? item.change_over_date.substring(0,
-                        10) : null;
+                    let qcoDate = item.change_over_date ? String(item.change_over_date).substring(0, 10) : null;
                     return qcoCell === cellName && qcoDate === dateStr;
                 });
 
@@ -338,22 +358,21 @@
             bodyHtml += `<td class="fw-bold bg-light" style="border-bottom: 3px solid #b0bec5;">ACTUAL CO</td>`;
 
             dates.forEach(dateStr => {
-                let masterModels = window.globalData.planMasterData.filter(item => {
-                    let itemDate = item.stitching_start_date.substring(0, 10);
+                let masterModels = monthPlanData.filter(item => {
+                    let itemDate = item.stitching_start_date ? String(item.stitching_start_date).substring(0, 10) : '';
                     return item.cell === cellName && itemDate === dateStr;
                 }).map(item => item.model);
 
-                let matchedActuals = window.globalData.qcoListData.filter(item => {
+                let matchedActuals = monthQcoData.filter(item => {
                     let qcoCell = item.cell_info ? item.cell_info.area : null;
                     let actualDate = (item.qco_status && item.qco_status.actual_change_over) ?
-                        item.qco_status.actual_change_over.substring(0, 10) :
+                        String(item.qco_status.actual_change_over).substring(0, 10) :
                         null;
                     return qcoCell === cellName && actualDate === dateStr;
                 });
 
                 let actualFormatted = matchedActuals.map(item => {
                     let model = item.model;
-                    // PERUBAHAN DI SINI:
                     if (!masterModels.includes(model)) {
                         return `<span class="badge bg-danger fs-6 px-2 py-1">${model}</span>`; // Tidak sama -> Merah
                     } else {
