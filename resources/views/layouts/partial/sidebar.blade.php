@@ -116,6 +116,16 @@
                                     </a>
                                 </li>
                             </ul>
+                            @if ($isMasterUser)
+                                <ul class="nav nav-treeview">
+                                    <li class="nav-item">
+                                        <a href="{{ route('factories.index') }}" class="nav-link">
+                                            <i class="nav-icon bi bi-buildings"></i>
+                                            <p>Manage Factories</p>
+                                        </a>
+                                    </li>
+                                </ul>
+                            @endif
                             @if ((string) Auth::user()->nik === '187225')
                                 <ul class="nav nav-treeview">
                                     <li class="nav-item">

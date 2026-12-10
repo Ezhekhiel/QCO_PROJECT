@@ -59,6 +59,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/plan-master/import-chunk', [PlanMasterController::class, 'importChunk'])->name('plan_master.import_chunk');
     Route::post('/plan-master/import', [PlanMasterController::class, 'import'])->name('plan_master.import');
 
+    Route::get('/factories', [FactoryController::class, 'index'])->name('factories.index');
+    Route::get('/factories/main', [FactoryController::class, 'main'])->name('factories.main');
+    Route::post('/factories', [FactoryController::class, 'store'])->name('factories.store');
+    Route::put('/factories/{id}', [FactoryController::class, 'update'])->name('factories.update');
+    Route::post('/factories/{id}/toggle-active', [FactoryController::class, 'toggleActive'])->name('factories.toggle');
+
     Route::middleware('nik:187225')->group(function () {
         Route::get('/whatsapp/management', [WhatsappController::class, 'index'])->name('whatsapp.index');
         Route::get('/whatsapp/sync', [WhatsappController::class, 'syncGroups'])->name('whatsapp.sync');
