@@ -68,7 +68,37 @@ class WhatsappController extends Controller
             ->orderBy('id')
             ->get();
         $setting = WhatsappSetting::current($factoryCode)->load('testGroup');
-        $logs = WhatsappLog::where('factory_code', $factoryCode)->latest()->paginate(15);
+
+        $logStatus = $request->query('status');
+        $logSearch = trim((string) $request->query('search', ''));
+
+        $logsQuery = WhatsappLog::where('factory_code', $factoryCode);
+        if (in_array($logStatus, ['sent', 'failed', 'skipped'], true)) {
+            $logsQuery->where('status', $logStatus);
+        } else {
+            $logStatus = null;
+        }
+        if ($logSearch !== '') {
+            $logsQuery->where(function ($q) use ($logSearch) {
+                $q->where('event_key', 'like', "%{$logSearch}%")
+                    ->orWhere('group_name', 'like', "%{$logSearch}%")
+                    ->orWhere('target_group', 'like', "%{$logSearch}%")
+                    ->orWhere('message', 'like', "%{$logSearch}%")
+                    ->orWhere('error_message', 'like', "%{$logSearch}%");
+            });
+        }
+        $logs = $logsQuery->latest()->paginate(15)->withQueryString();
+
+        $rawCounts = WhatsappLog::where('factory_code', $factoryCode)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $logStats = [
+            'total' => (int) $rawCounts->sum(),
+            'sent' => (int) ($rawCounts['sent'] ?? 0),
+            'failed' => (int) ($rawCounts['failed'] ?? 0),
+            'skipped' => (int) ($rawCounts['skipped'] ?? 0),
+        ];
 
         $gatewayPresets = $this->allowedGatewayUrls();
         $defaultGatewayUrl = $gatewayPresets[0] ?? 'http://localhost:50521';
@@ -79,6 +109,9 @@ class WhatsappController extends Controller
             'routes',
             'setting',
             'logs',
+            'logStats',
+            'logStatus',
+            'logSearch',
             'gatewayPresets',
             'defaultGatewayUrl',
             'registeredHost'

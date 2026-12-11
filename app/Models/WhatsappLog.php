@@ -13,6 +13,7 @@ class WhatsappLog extends Model
         'message',
         'message_id',
         'status',
+        'error_message',
         'mode',
         'factory_code',
     ];

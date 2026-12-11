@@ -33,7 +33,9 @@ class WhatsappService
             ->first();
 
         if ($route && !$route->is_active) {
+            $reason = "Event [{$eventKey}] dinonaktifkan pada mapping whatsapp_routes.";
             Log::info("WhatsApp event [{$eventKey}] factory [{$factoryCode}] nonaktif, pengiriman dilewati.");
+            $this->recordLog($factoryCode, $eventKey, '-', 'Event Nonaktif', $message, 'skipped', $mode, null, $reason);
             return false;
         }
 
@@ -42,7 +44,9 @@ class WhatsappService
         if ($mode === 'testing') {
             $testGroup = $setting?->testGroup;
             if (!$testGroup) {
+                $reason = 'Mode Testing aktif, tetapi Group Testing belum dipilih.';
                 Log::error("Mode Testing aktif, tetapi Group Testing belum dipilih (factory: {$factoryCode}, event: {$eventKey}).");
+                $this->recordLog($factoryCode, $eventKey, '-', 'Group Testing Belum Dipilih', $message, 'failed', 'testing', null, $reason);
             } else {
                 $testMessage = "🧪 *[MODE TESTING {$factoryCode} - {$eventKey}]*\n\n" . $message;
                 $allSuccess = $this->deliverToGroup($testGroup, $testMessage, $eventKey, 'testing', null, $factoryCode);
@@ -53,7 +57,9 @@ class WhatsappService
                 : collect([$this->getDefaultGroup($factoryCode)])->filter();
 
             if ($targets->isEmpty()) {
-                Log::error("Gagal mengirim WA ({$factoryCode} / {$eventKey}): Belum ada Grup WhatsApp terdaftar.");
+                $reason = "Belum ada Grup WhatsApp terdaftar untuk factory {$factoryCode}.";
+                Log::error("Gagal mengirim WA ({$factoryCode} / {$eventKey}): {$reason}");
+                $this->recordLog($factoryCode, $eventKey, '-', 'Belum Ada Grup', $message, 'failed', 'running', null, $reason);
             } else {
                 $allSuccess = true;
                 foreach ($targets as $targetGroup) {
@@ -102,7 +108,9 @@ class WhatsappService
         } elseif ($mode === 'testing') {
             $targetGroup = $setting?->testGroup;
             if (!$targetGroup) {
+                $reason = 'Mode Testing aktif, tetapi Group Testing belum dipilih.';
                 Log::error("Mode Testing aktif, tetapi Group Testing belum dipilih (factory: {$factory}).");
+                $this->recordLog($factory, $eventKey, '-', 'Group Testing Belum Dipilih', $message, 'failed', 'testing', null, $reason);
                 return false;
             }
             $message = "🧪 *[MODE TESTING {$factory}]*\n\n" . $message;
@@ -111,7 +119,9 @@ class WhatsappService
         }
 
         if (!$targetGroup) {
-            Log::error("Gagal mengirim WA ({$factory}): Belum ada data Grup WhatsApp yang tersimpan di database.");
+            $reason = "Belum ada data Grup WhatsApp yang tersimpan untuk factory {$factory}.";
+            Log::error("Gagal mengirim WA ({$factory}): {$reason}");
+            $this->recordLog($factory, $eventKey, '-', 'Belum Ada Grup', $message, 'failed', $mode, null, $reason);
             return false;
         }
 
@@ -153,47 +163,88 @@ class WhatsappService
             ]);
 
             if ($response->successful()) {
-                WhatsappLog::create([
-                    'factory_code' => $factory,
-                    'event_key' => $eventKey,
-                    'target_group' => $targetGroup->code_group,
-                    'group_name' => $targetGroup->name,
-                    'message' => $message,
-                    'message_id' => $response->json('message_id'),
-                    'status' => 'sent',
-                    'mode' => $mode,
-                ]);
+                $this->recordLog(
+                    $factory,
+                    $eventKey,
+                    $targetGroup->code_group,
+                    $targetGroup->name,
+                    $message,
+                    'sent',
+                    $mode,
+                    $response->json('message_id'),
+                    null
+                );
 
                 return true;
             }
 
-            Log::error("Gagal mengirim WA Gateway ({$factory} / {$eventKey}): " . $response->body());
-            WhatsappLog::create([
-                'factory_code' => $factory,
-                'event_key' => $eventKey,
-                'target_group' => $targetGroup->code_group,
-                'group_name' => $targetGroup->name,
-                'message' => $message,
-                'message_id' => null,
-                'status' => 'failed',
-                'mode' => $mode,
-            ]);
+            $respJson = $response->json();
+            $detail = is_array($respJson)
+                ? ($respJson['message'] ?? $respJson['error'] ?? $response->body())
+                : $response->body();
+            $errorMessage = "Gateway HTTP {$response->status()} ({$gatewayUrl}): " . trim((string) $detail);
+
+            Log::error("Gagal mengirim WA Gateway ({$factory} / {$eventKey}): {$errorMessage}");
+            $this->recordLog(
+                $factory,
+                $eventKey,
+                $targetGroup->code_group,
+                $targetGroup->name,
+                $message,
+                'failed',
+                $mode,
+                null,
+                $errorMessage
+            );
 
             return false;
         } catch (\Throwable $e) {
+            $errorMessage = "Koneksi WA Gateway gagal ({$gatewayUrl}): " . $e->getMessage();
             Log::error("Error Koneksi ke WA Gateway ({$factory} / {$eventKey}): " . $e->getMessage());
-            WhatsappLog::create([
-                'factory_code' => $factory,
-                'event_key' => $eventKey,
-                'target_group' => $targetGroup->code_group,
-                'group_name' => $targetGroup->name,
-                'message' => $message,
-                'message_id' => null,
-                'status' => 'failed',
-                'mode' => $mode,
-            ]);
+            $this->recordLog(
+                $factory,
+                $eventKey,
+                $targetGroup->code_group,
+                $targetGroup->name,
+                $message,
+                'failed',
+                $mode,
+                null,
+                $errorMessage
+            );
 
             return false;
+        }
+    }
+
+    /**
+     * Catat log pengiriman/error WhatsApp ke tabel whatsapp_logs secara aman.
+     */
+    private function recordLog(
+        string $factoryCode,
+        string $eventKey,
+        string $targetGroup,
+        ?string $groupName,
+        string $message,
+        string $status,
+        string $mode,
+        ?string $messageId = null,
+        ?string $errorMessage = null
+    ): void {
+        try {
+            WhatsappLog::create([
+                'factory_code' => $factoryCode,
+                'event_key' => $eventKey,
+                'target_group' => $targetGroup,
+                'group_name' => $groupName,
+                'message' => $message,
+                'message_id' => $messageId,
+                'status' => $status,
+                'error_message' => $errorMessage,
+                'mode' => $mode,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning("Gagal mencatat WhatsappLog ({$factoryCode} / {$eventKey}): " . $e->getMessage());
         }
     }
 }

@@ -348,15 +348,57 @@
                 </div>
             </div>
 
-            <!-- Row 4: Tracking Log Pesan Terkirim -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-white">
-                    <h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Tracking Log Pesan Terkirim</h5>
+            <!-- Row 4: Tracking Log Pengiriman & Error WhatsApp -->
+            <div class="card shadow-sm mb-4" id="whatsapp-log-section">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="mb-0">
+                            <i class="bi bi-journal-text me-2 text-info"></i>WhatsApp Log &amp; Error Tracking
+                        </h5>
+                        <small class="text-secondary">Menampilkan riwayat pesan terkirim dan kegagalan pengiriman WhatsApp untuk factory aktif.</small>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Filter Status Log">
+                            <a href="{{ route('whatsapp.index', array_filter(['search' => $logSearch ?: null])) }}#whatsapp-log-section"
+                                class="btn {{ !$logStatus ? 'btn-primary' : 'btn-outline-secondary' }}">
+                                Semua ({{ $logStats['total'] }})
+                            </a>
+                            <a href="{{ route('whatsapp.index', array_filter(['status' => 'sent', 'search' => $logSearch ?: null])) }}#whatsapp-log-section"
+                                class="btn {{ $logStatus === 'sent' ? 'btn-success' : 'btn-outline-success' }}">
+                                Sent ({{ $logStats['sent'] }})
+                            </a>
+                            <a href="{{ route('whatsapp.index', array_filter(['status' => 'failed', 'search' => $logSearch ?: null])) }}#whatsapp-log-section"
+                                class="btn {{ $logStatus === 'failed' ? 'btn-danger' : 'btn-outline-danger' }}">
+                                Error / Failed ({{ $logStats['failed'] }})
+                            </a>
+                            <a href="{{ route('whatsapp.index', array_filter(['status' => 'skipped', 'search' => $logSearch ?: null])) }}#whatsapp-log-section"
+                                class="btn {{ $logStatus === 'skipped' ? 'btn-secondary' : 'btn-outline-secondary' }}">
+                                Skipped ({{ $logStats['skipped'] }})
+                            </a>
+                        </div>
+
+                        <form method="GET" action="{{ route('whatsapp.index') }}#whatsapp-log-section" class="d-flex gap-1">
+                            @if ($logStatus)
+                                <input type="hidden" name="status" value="{{ $logStatus }}">
+                            @endif
+                            <input type="text" name="search" value="{{ $logSearch }}" class="form-control form-control-sm"
+                                placeholder="Cari pesan / error / grup..." style="min-width: 190px;">
+                            <button type="submit" class="btn btn-sm btn-outline-info">
+                                <i class="bi bi-search"></i>
+                            </button>
+                            @if ($logStatus || $logSearch)
+                                <a href="{{ route('whatsapp.index') }}#whatsapp-log-section" class="btn btn-sm btn-outline-secondary" title="Reset Filter">
+                                    <i class="bi bi-x-lg"></i>
+                                </a>
+                            @endif
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-bordered table-striped align-middle mb-0" style="font-size: 0.9rem;">
-                            <thead class="table-light text-center">
+                        <table class="table table-bordered table-hover align-middle mb-0" style="font-size: 0.88rem;">
+                            <thead class="text-center">
                                 <tr>
                                     <th>Waktu</th>
                                     <th>Event</th>
@@ -364,13 +406,15 @@
                                     <th>Target Grup</th>
                                     <th>Isi Pesan</th>
                                     <th>Status</th>
+                                    <th>Keterangan / Error</th>
+                                    <th style="width: 80px;">Detail</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($logs as $log)
-                                    <tr>
+                                    <tr class="{{ $log->status === 'failed' ? 'table-danger' : '' }}">
                                         <td class="text-center text-nowrap">
-                                            <small>{{ $log->created_at->format('d/m/Y H:i:s') }}</small>
+                                            <small>{{ $log->created_at?->format('d/m/Y H:i:s') ?? '-' }}</small>
                                         </td>
                                         <td class="text-center">
                                             <code>{{ $log->event_key ?? '-' }}</code>
@@ -386,29 +430,58 @@
                                         </td>
                                         <td>
                                             <div class="fw-semibold small">{{ $log->group_name ?? '-' }}</div>
-                                            <code class="text-muted small">{{ $log->target_group }}</code>
+                                            <code class="text-secondary small">{{ $log->target_group }}</code>
                                         </td>
-                                        <td style="max-width: 360px; word-break: break-word;">
-                                            {{ Str::limit($log->message, 120) }}
+                                        <td style="max-width: 300px; word-break: break-word;">
+                                            {{ Str::limit($log->message, 100) }}
                                         </td>
                                         <td class="text-center">
                                             @if ($log->status === 'sent')
                                                 <span class="badge bg-success">sent</span>
+                                            @elseif ($log->status === 'skipped')
+                                                <span class="badge bg-secondary">skipped</span>
                                             @else
                                                 <span class="badge bg-danger">{{ $log->status }}</span>
                                             @endif
                                         </td>
+                                        <td style="max-width: 280px; word-break: break-word;">
+                                            @if (!empty($log->error_message))
+                                                <span class="{{ $log->status === 'failed' ? 'text-danger fw-semibold' : 'text-secondary' }} small">
+                                                    <i class="bi bi-exclamation-circle me-1"></i>{{ Str::limit($log->error_message, 110) }}
+                                                </span>
+                                            @elseif (!empty($log->message_id))
+                                                <span class="text-success small">
+                                                    <i class="bi bi-check2-all me-1"></i>ID: <code>{{ Str::limit($log->message_id, 28) }}</code>
+                                                </span>
+                                            @else
+                                                <span class="text-secondary small">-</span>
+                                            @endif
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-outline-info btn-view-wa-log"
+                                                data-time="{{ $log->created_at?->format('d/m/Y H:i:s') ?? '-' }}"
+                                                data-factory="{{ $log->factory_code ?? '-' }}"
+                                                data-event="{{ $log->event_key ?? '-' }}"
+                                                data-mode="{{ $log->mode ?? '-' }}"
+                                                data-group="{{ ($log->group_name ?? '-') . ' (' . ($log->target_group ?? '-') . ')' }}"
+                                                data-status="{{ $log->status ?? '-' }}"
+                                                data-message-id="{{ $log->message_id ?? '-' }}"
+                                                data-error="{{ $log->error_message ?? '' }}"
+                                                data-message="{{ $log->message ?? '' }}">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" class="text-center text-muted py-3">Belum ada riwayat pesan terkirim.</td>
+                                        <td colspan="8" class="text-center text-secondary py-4">Belum ada riwayat log WhatsApp yang sesuai filter.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
                         </table>
                     </div>
                 </div>
-                <div class="card-footer bg-white">
+                <div class="card-footer">
                     {{ $logs->links() }}
                 </div>
             </div>
@@ -442,6 +515,56 @@
                         <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail WhatsApp Log -->
+    <div class="modal fade" id="whatsappLogDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-journal-text me-2 text-info"></i>Detail WhatsApp Log</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3 small">
+                        <div class="col-md-4">
+                            <span class="text-secondary d-block">Waktu</span>
+                            <strong id="wa_log_detail_time">-</strong>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-secondary d-block">Factory / Event</span>
+                            <strong id="wa_log_detail_event">-</strong>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="text-secondary d-block">Status / Mode</span>
+                            <strong id="wa_log_detail_status">-</strong>
+                        </div>
+                        <div class="col-md-6">
+                            <span class="text-secondary d-block">Target Grup</span>
+                            <strong id="wa_log_detail_group">-</strong>
+                        </div>
+                        <div class="col-md-6">
+                            <span class="text-secondary d-block">Message ID</span>
+                            <code id="wa_log_detail_message_id">-</code>
+                        </div>
+                    </div>
+
+                    <div id="wa_log_detail_error_wrap" class="alert alert-danger d-none mb-3">
+                        <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Detail Error:</div>
+                        <div id="wa_log_detail_error" style="white-space: pre-wrap; word-break: break-word;"></div>
+                    </div>
+
+                    <div>
+                        <label class="form-label fw-semibold small text-secondary">Isi Pesan Lengkap</label>
+                        <pre id="wa_log_detail_message" class="p-3 border rounded mb-0 small"
+                            style="white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto;"></pre>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
             </div>
         </div>
     </div>
@@ -608,7 +731,8 @@
                         Swal.fire('Terkirim!', res.message, 'success').then(() => location.reload());
                     },
                     error: function(xhr) {
-                        Swal.fire('Gagal!', xhr.responseJSON?.message || 'Gagal mengirim test event.', 'error');
+                        Swal.fire('Gagal!', xhr.responseJSON?.message || 'Gagal mengirim test event.', 'error')
+                            .then(() => location.reload());
                     },
                     complete: function() {
                         $btn.prop('disabled', false);
@@ -851,12 +975,35 @@
                             .then(() => location.reload());
                     },
                     error: function(xhr) {
-                        Swal.fire('Gagal!', xhr.responseJSON?.message || 'Gagal mengirim pesan test.', 'error');
+                        Swal.fire('Gagal!', xhr.responseJSON?.message || 'Gagal mengirim pesan test.', 'error')
+                            .then(() => location.reload());
                     },
                     complete: function() {
                         $btn.prop('disabled', false);
                     }
                 });
+            });
+
+            // Buka modal detail WhatsApp log
+            $(document).on('click', '.btn-view-wa-log', function() {
+                const $btn = $(this);
+                $('#wa_log_detail_time').text($btn.data('time') || '-');
+                $('#wa_log_detail_event').text(($btn.data('factory') || '-') + ' / ' + ($btn.data('event') || '-'));
+                $('#wa_log_detail_status').text(($btn.data('status') || '-') + ' (' + ($btn.data('mode') || '-') + ')');
+                $('#wa_log_detail_group').text($btn.data('group') || '-');
+                $('#wa_log_detail_message_id').text($btn.data('message-id') || '-');
+                $('#wa_log_detail_message').text($btn.data('message') || '-');
+
+                const errText = $btn.data('error') || '';
+                if (errText) {
+                    $('#wa_log_detail_error').text(errText);
+                    $('#wa_log_detail_error_wrap').removeClass('d-none');
+                } else {
+                    $('#wa_log_detail_error').text('');
+                    $('#wa_log_detail_error_wrap').addClass('d-none');
+                }
+
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('whatsappLogDetailModal')).show();
             });
         });
     </script>
