@@ -2,7 +2,7 @@
     document.addEventListener('DOMContentLoaded', function() {
         main();
         $('#import_role').on('submit', function(e) {
-            event.preventDefault();
+            e.preventDefault();
             $.ajax({
                 url: "{{ route('roles.store') }}",
                 method: "POST",
@@ -16,9 +16,6 @@
                 },
                 success: function(response) {
                     if (response.success) {
-                        var myModal = new bootstrap.Modal(document.getElementById(
-                            'editDepartmentModal'));
-                        myModal.hide();
                         Swal.fire({
                             title: 'Berhasil!',
                             text: response.message,
@@ -29,16 +26,15 @@
                             location.reload();
                         });
                     } else {
-                        let errorMsg = response.message;
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            errorMsg = xhr.responseJSON.message;
-                        }
-                        Swal.fire('Gagal!', errorMsg, 'error');
+                        Swal.fire('Gagal!', response.message || 'Gagal menyimpan role.',
+                            'error');
                     }
                 },
                 error: function(xhr) {
                     let errorMsg = 'Terjadi kesalahan pada server.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) {
+                    if (xhr.responseJSON && xhr.responseJSON.errors) {
+                        errorMsg = Object.values(xhr.responseJSON.errors)[0][0];
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
                     Swal.fire('Gagal!', errorMsg, 'error');
@@ -64,7 +60,7 @@
                                     <tr>
                                         <td>${no++}</td>
                                         <td>${item.name}</td>
-                                        <td>${item.department.nama}</td>
+                                        <td>${item.department?.nama ?? '-'}</td>
                                         <td>
                                             <button class="btn btn-sm btn-warning" onclick="roleEdit(${item.id})">Edit</button>
                                             <button class="btn btn-sm btn-danger" onclick="roleDelete(${item.id})">Hapus</button>
@@ -74,7 +70,6 @@
                     });
 
                     // Masukkan baris HTML ke dalam tbody tabel
-                    console.log(rows);
                     $('#roleTable tbody').html(rows);
                 }
             }
@@ -93,8 +88,8 @@
                 success: function(response) {
                     if (response.success) {
                         // Tutup modal
-                        var myModal = new bootstrap.Modal(document.getElementById('hide'));
-                        myModal.hide();
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                            'editRoleModal')).hide();
 
                         // Tampilkan pesan sukses dengan SweetAlert
                         Swal.fire({
@@ -181,8 +176,7 @@
                     $('#edit_department_id').val(data.department_id);
 
                     // Tampilkan modal Bootstrap 5
-                    var myModal = new bootstrap.Modal(document.getElementById('editRoleModal'));
-                    myModal.show();
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('editRoleModal')).show();
                 }
             },
             error: function(xhr) {

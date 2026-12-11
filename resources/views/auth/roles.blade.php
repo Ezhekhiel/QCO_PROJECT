@@ -80,7 +80,9 @@
                             <select class="form-select" id="edit_pilihRole" name="role">
                                 <option selected disabled value="">-- Pilih Role --</option>
                                 <option value="Master">Master</option>
+                                <option value="Director">Director</option>
                                 <option value="Manager">Manager</option>
+                                <option value="Assistant Manager">Assistant Manager</option>
                                 <option value="Chief">Chief</option>
                                 <option value="Supervisor">Supervisor</option>
                                 <option value="Staff">Staff</option>
