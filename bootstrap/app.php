@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Http\Middleware\EnsureMaster;
 use App\Http\Middleware\EnsureNik;
 use App\Http\Middleware\RoleMiddleware;
 
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'nik' => EnsureNik::class,
+            'master' => EnsureMaster::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
