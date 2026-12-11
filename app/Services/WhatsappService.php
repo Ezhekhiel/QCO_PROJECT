@@ -70,11 +70,13 @@ class WhatsappService
             }
         }
 
-        // Kirim juga notifikasi ke aplikasi Android Flutter (riwayat DB + FCM)
-        try {
-            app(FirebaseService::class)->sendByEvent($eventKey, $message, $context);
-        } catch (\Throwable $e) {
-            Log::error("Error mengirim FCM ({$factoryCode} / {$eventKey}): " . $e->getMessage());
+        // Kirim juga notifikasi ke aplikasi Android Flutter (riwayat DB + FCM), kecuali jika ditandai skip_fcm (mis. OTP sensitif)
+        if (empty($context['skip_fcm'])) {
+            try {
+                app(FirebaseService::class)->sendByEvent($eventKey, $message, $context);
+            } catch (\Throwable $e) {
+                Log::error("Error mengirim FCM ({$factoryCode} / {$eventKey}): " . $e->getMessage());
+            }
         }
 
         return $allSuccess;

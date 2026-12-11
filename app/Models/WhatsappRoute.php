@@ -50,6 +50,11 @@ class WhatsappRoute extends Model
                 'label' => 'Overdue Reminder (Belum Actual CO)',
                 'description' => 'Reminder harian jam 07:10 untuk QCO lewat jadwal yang belum diinput Actual CO.',
             ],
+            [
+                'event_key' => 'password_reset',
+                'label' => 'Verifikasi Lupa Password (OTP)',
+                'description' => 'Mengirim kode verifikasi OTP reset password ke grup WhatsApp yang dipilih.',
+            ],
         ];
 
         foreach ($events as $event) {

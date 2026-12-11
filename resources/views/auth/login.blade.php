@@ -1,52 +1,61 @@
 <x-guest-layout>
-    <!-- Session Status -->
-    <x-auth-session-status class="mb-4" :status="session('status')" />
+    <div class="mb-3">
+        <h5 class="fw-bold text-white mb-1">
+            <i class="bi bi-box-arrow-in-right text-info me-2"></i>Login Akun QCO
+        </h5>
+        <p class="text-secondary small mb-0">
+            Masuk menggunakan <strong>NIK</strong> atau <strong>Email</strong> yang terdaftar.
+        </p>
+    </div>
+
+    @if (session('status'))
+        <div class="alert alert-success small py-2 mb-3">
+            <i class="bi bi-check-circle-fill me-1"></i>{{ session('status') }}
+        </div>
+    @endif
 
     <form method="POST" action="{{ route('login') }}">
         @csrf
 
-        <!-- NIK Address -->
-        <div>
-            <!-- Ubah label agar informatif -->
-            <x-input-label for="nik" :value="__('NIK')" />
-
-            <!-- Ubah placeholder, autocomplete, dan type jika diperlukan -->
-            <x-text-input id="nik" class="block mt-1 w-full" type="number" name="nik" :value="old('nik')" required
-                autofocus autocomplete="nik" placeholder="Masukkan NIK" />
-
-            <x-input-error :messages="$errors->get('nik')" class="mt-2" />
+        <!-- NIK atau Email -->
+        <div class="mb-3">
+            <label for="nik" class="form-label fw-semibold">NIK atau Email <span class="text-danger">*</span></label>
+            <input id="nik" type="text" name="nik" value="{{ old('nik') }}"
+                class="form-control @error('nik') is-invalid @enderror"
+                placeholder="Masukkan NIK atau Email" required autofocus autocomplete="username">
+            @error('nik')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
         </div>
 
         <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full" type="password" name="password" required
-                autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div class="mb-3">
+            <label for="password" class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
+            <input id="password" type="password" name="password"
+                class="form-control @error('password') is-invalid @enderror"
+                placeholder="Masukkan Password" required autocomplete="current-password">
+            @error('password')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
         </div>
 
         <!-- Remember Me -->
-        <div class="block mt-4">
-            <label for="remember_me" class="inline-flex items-center">
-                <input id="remember_me" type="checkbox"
-                    class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500" name="remember">
-                <span class="ms-2 text-sm text-gray-600">{{ __('Remember me') }}</span>
+        <div class="form-check mb-3">
+            <input id="remember_me" type="checkbox" class="form-check-input" name="remember">
+            <label for="remember_me" class="form-check-label small text-secondary">
+                {{ __('Remember me') }}
             </label>
         </div>
 
-        <div class="flex items-center justify-end mt-4">
+        <div class="d-grid gap-2 mt-3">
+            <button type="submit" class="btn btn-primary fw-semibold">
+                <i class="bi bi-box-arrow-in-right me-1"></i> {{ __('Log in') }}
+            </button>
             @if (Route::has('password.request'))
-                <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                    href="{{ route('password.request') }}">
-                    {{ __('Forgot your password?') }}
+                <a class="text-center text-info small text-decoration-none mt-1" href="{{ route('password.request') }}">
+                    <i class="bi bi-whatsapp me-1"></i> Lupa Password? (Via WhatsApp)
                 </a>
             @endif
-
-            <x-primary-button class="ms-3">
-                {{ __('Log in') }}
-            </x-primary-button>
         </div>
     </form>
 </x-guest-layout>

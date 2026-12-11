@@ -2,10 +2,12 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -42,8 +44,32 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        // Lakukan attempt auth langsung menggunakan kolom 'nik'
-        if (! Auth::attempt(['nik' => $this->input('nik'), 'password' => $this->input('password')], $this->boolean('remember'))) {
+        $identifier = trim((string) $this->input('nik'));
+        $password = (string) $this->input('password');
+        $remember = $this->boolean('remember');
+
+        if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            $candidates = User::whereRaw('LOWER(email) = ?', [Str::lower($identifier)])->get();
+            $matched = $candidates->filter(fn (User $u) => Hash::check($password, (string) $u->password))->values();
+
+            if ($matched->isEmpty()) {
+                RateLimiter::hit($this->throttleKey());
+
+                throw ValidationException::withMessages([
+                    'nik' => trans('auth.failed'),
+                ]);
+            }
+
+            if ($matched->count() > 1) {
+                RateLimiter::hit($this->throttleKey());
+
+                throw ValidationException::withMessages([
+                    'nik' => 'Email ini digunakan oleh lebih dari satu akun. Silakan login menggunakan NIK Anda.',
+                ]);
+            }
+
+            Auth::login($matched->first(), $remember);
+        } elseif (! Auth::attempt(['nik' => $identifier, 'password' => $password], $remember)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

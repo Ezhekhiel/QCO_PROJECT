@@ -19,6 +19,7 @@ class User extends Authenticatable
         'name',
         'nik',
         'email',
+        'profile_photo',
         'password',
         'department_id',
         'role_id',
@@ -52,6 +53,29 @@ class User extends Authenticatable
         }
 
         return (string) $this->nik === '187225';
+    }
+
+    /**
+     * URL foto profil user dengan fallback ke foto lama berbasis nama atau default avatar.
+     */
+    public function profilePhotoUrl(): string
+    {
+        if (! empty($this->profile_photo)) {
+            $relPath = ltrim((string) $this->profile_photo, '/');
+            $fullPath = public_path($relPath);
+            if (is_file($fullPath)) {
+                return asset($relPath) . '?v=' . filemtime($fullPath);
+            }
+        }
+
+        if (! empty($this->name)) {
+            $legacyRel = 'assets/img/' . $this->name . '.png';
+            if (is_file(public_path($legacyRel))) {
+                return asset($legacyRel);
+            }
+        }
+
+        return asset('assets/img/user2-160x160.jpg');
     }
 
     // Relasi ke Departement

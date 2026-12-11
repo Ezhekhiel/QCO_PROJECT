@@ -98,7 +98,7 @@
 
                     <a href="#" class="nav-link dropdown-toggle d-flex align-items-center" data-bs-toggle="dropdown">
 
-                        <img src="{{ asset('/assets/img/' . Auth::user()->name . '.png') }}"
+                        <img src="{{ Auth::user()->profilePhotoUrl() }}"
                             onerror="this.onerror=null;this.src='{{ asset('/assets/img/user2-160x160.jpg') }}';"
                             class="user-image rounded-circle shadow me-2" alt="User Image"
                             style="width:32px;height:32px;object-fit:cover;">
@@ -113,8 +113,9 @@
                         {{-- Header --}}
                         <li class="user-header text-bg-primary">
 
-                            <img src="{{ asset('/assets/img/' . Auth::user()->name . '.png') }}"onerror="this.onerror=null;this.src='{{ asset('/assets/img/user2-160x160.jpg') }}';"
-                                class="rounded-circle shadow" alt="User Image" />
+                            <img src="{{ Auth::user()->profilePhotoUrl() }}"
+                                onerror="this.onerror=null;this.src='{{ asset('/assets/img/user2-160x160.jpg') }}';"
+                                class="rounded-circle shadow" alt="User Image" style="object-fit:cover;" />
 
                             <p>
                                 {{ Auth::user()->name }}
@@ -126,13 +127,16 @@
                         </li>
 
                         {{-- Footer --}}
-                        <li class="user-footer">
+                        <li class="user-footer d-flex flex-column gap-2">
+                            <a href="{{ route('profile.edit') }}" class="btn btn-outline-info btn-sm w-100 fw-semibold">
+                                <i class="bi bi-camera me-1"></i> Edit Photo &amp; Profil
+                            </a>
 
-                            <form action="{{ route('logout') }}" method="POST" class="d-grid">
+                            <form action="{{ route('logout') }}" method="POST" class="d-grid m-0">
 
                                 @csrf
 
-                                <button type="submit" class="btn btn-danger btn-flat">
+                                <button type="submit" class="btn btn-danger btn-flat btn-sm">
 
                                     Logout
                                 </button>

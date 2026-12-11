@@ -9,6 +9,7 @@ use App\Support\FactoryContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class AuthApiController extends Controller
 {
@@ -22,18 +23,36 @@ class AuthApiController extends Controller
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:100'],
         ], [
-            'nik.required' => 'NIK wajib diisi.',
+            'nik.required' => 'NIK atau Email wajib diisi.',
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        $user = User::with(['department', 'role'])
-            ->where('nik', $credentials['nik'])
-            ->first();
+        $identifier = trim($credentials['nik']);
+        if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            $matched = User::with(['department', 'role'])
+                ->whereRaw('LOWER(email) = ?', [Str::lower($identifier)])
+                ->get()
+                ->filter(fn (User $u) => Hash::check($credentials['password'], (string) $u->password))
+                ->values();
+
+            if ($matched->count() > 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email ini digunakan oleh lebih dari satu akun. Silakan login menggunakan NIK Anda.',
+                ], 422);
+            }
+
+            $user = $matched->first();
+        } else {
+            $user = User::with(['department', 'role'])
+                ->where('nik', $identifier)
+                ->first();
+        }
 
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'NIK atau password tidak sesuai.',
+                'message' => 'NIK/Email atau password tidak sesuai.',
             ], 401);
         }
 
@@ -98,6 +117,7 @@ class AuthApiController extends Controller
             'name' => $user->name,
             'nik' => $user->nik,
             'email' => $user->email,
+            'profile_photo_url' => $user->profilePhotoUrl(),
             'factory_code' => $factoryCode,
             'factory_name' => FactoryContext::labelFor($factoryCode),
             'available_factories' => $isMaster
