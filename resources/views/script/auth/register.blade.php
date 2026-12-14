@@ -1,6 +1,15 @@
 <script>
     const canManageUserRole = @json((string) Auth::user()?->nik === '187225');
 
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         $('#name').focus();
         // 1. Load Data User saat halaman pertama dibuka
@@ -55,11 +64,13 @@
                         let no = 1;
                         response.data.forEach(function(item) {
                             const isMasterRow = Boolean(item.is_master) || Boolean(item.role && item.role.is_master) || String(item.nik) === '187225';
+                            const roleName = item.role ? escapeHtml(item.role.name) : '-';
                             const roleBadge = item.role
-                                ? (isMasterRow ? `<span class="badge bg-warning text-dark">${item.role.name}</span>` : item.role.name)
+                                ? (isMasterRow ? `<span class="badge bg-warning text-dark">${roleName}</span>` : roleName)
                                 : '-';
+                            const userLabel = `${item.name ?? ''} (${item.nik ?? ''})`;
                             const editRoleBtn = canManageUserRole
-                                ? `<button type="button" class="btn btn-sm btn-warning me-1" onclick="openEditUserRole(${item.id}, ${JSON.stringify(item.name + ' (' + item.nik + ')')}, ${item.department_id || 'null'}, ${item.role_id || 'null'})">Ubah Role</button>`
+                                ? `<button type="button" class="btn btn-sm btn-warning me-1 btn-edit-user-role" data-user-id="${item.id}" data-user-label="${escapeHtml(userLabel)}" data-dept-id="${item.department_id ?? ''}" data-role-id="${item.role_id ?? ''}">Ubah Role</button>`
                                 : '';
                             const deleteBtn = (String(item.nik) === '187225' || (isMasterRow && !canManageUserRole))
                                 ? ''
@@ -68,10 +79,10 @@
                             rows += `
                                 <tr>
                                     <td>${no++}</td>
-                                    <td>${item.name}</td>
-                                    <td>${item.nik}</td>
-                                    <td>${item.email}</td>
-                                    <td>${item.department ? item.department.nama : '-'}</td>
+                                    <td>${escapeHtml(item.name)}</td>
+                                    <td>${escapeHtml(item.nik)}</td>
+                                    <td>${escapeHtml(item.email)}</td>
+                                    <td>${item.department ? escapeHtml(item.department.nama) : '-'}</td>
                                     <td>${roleBadge}</td>
                                     <td class="text-nowrap">
                                         ${editRoleBtn}${deleteBtn}
@@ -107,6 +118,7 @@
                         // Reset Form & Select Option ke Index 0
                         $('#formAddUser')[0].reset();
                         $('#formAddUser select').prop('selectedIndex', 0);
+                        $('#role_id').html('<option value="" disabled selected>-- Pilih Departemen Terlebih Dahulu --</option>').prop('disabled', true);
 
                         // Reload data list user di sebelah kanan
                         loadUsers();
@@ -165,6 +177,10 @@
     function loadEditRoles(deptId, selectedRoleId = null) {
         const select = document.getElementById('edit_user_role_id');
         if (!select) return;
+        if (!deptId) {
+            select.innerHTML = '<option value="" disabled selected>-- Pilih Departemen Terlebih Dahulu --</option>';
+            return;
+        }
         select.innerHTML = '<option value="" disabled selected>Loading...</option>';
         fetch(`/get-roles-by-department?department_id=${deptId}`)
             .then(r => r.json())
@@ -186,12 +202,21 @@
         if (!canManageUserRole) return;
         $('#edit_role_user_id').val(userId);
         $('#edit_role_user_label').val(userLabel);
-        $('#edit_user_department_id').val(deptId);
+        $('#edit_user_department_id').val(deptId || '');
         loadEditRoles(deptId, roleId);
         bootstrap.Modal.getOrCreateInstance(document.getElementById('editUserRoleModal')).show();
     }
 
     document.addEventListener('DOMContentLoaded', function() {
+        $(document).on('click', '.btn-edit-user-role', function() {
+            const $btn = $(this);
+            openEditUserRole(
+                $btn.data('user-id'),
+                $btn.data('user-label'),
+                $btn.data('dept-id') || '',
+                $btn.data('role-id') || null
+            );
+        });
         const editDept = document.getElementById('edit_user_department_id');
         if (editDept) {
             editDept.addEventListener('change', function() {
