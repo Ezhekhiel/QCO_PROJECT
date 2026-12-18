@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('qco___status', function (Blueprint $table) {
+        Schema::create('status', function (Blueprint $table) {
             $table->id();
             $table->foreignId('id_qco')->constrained('qco')->onDelete('cascade');
             $table->date('actual_change_over')->nullable();
@@ -26,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('qco___status');
+        Schema::dropIfExists('status');
     }
 };

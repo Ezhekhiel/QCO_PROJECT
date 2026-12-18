@@ -11,7 +11,7 @@ class qco___preparation_files extends Model
 {
     use HasFactory;
 
-    protected $table = 'qco___preparation_files';
+    protected $table = 'preparation_files';
     protected $fillable = ['preparation_id', 'file', 'user_update'];
 
     /**

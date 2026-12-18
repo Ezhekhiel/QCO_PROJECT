@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth; // 1. Import facade Auth
 
 class qco___status extends Model
 {
-     protected $table = 'qco___status';
+     protected $table = 'status';
     protected $fillable = ['id_qco', 'actual_change_over', 'status','user_update'];
      /**
      * The "booted" method of the model.

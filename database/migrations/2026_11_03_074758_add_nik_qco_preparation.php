@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('qco___preparation', function (Blueprint $table) {
+        Schema::table('preparation', function (Blueprint $table) {
             $table->integer('user_update');
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('qco___preparation', function (Blueprint $table) {
+        Schema::table('preparation', function (Blueprint $table) {
             $table->dropColumn('user_update');
         });
     }

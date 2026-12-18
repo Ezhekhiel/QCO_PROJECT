@@ -11,10 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('qco___preparation', function (Blueprint $table) {
+        Schema::create('preparation', function (Blueprint $table) {
             $table->id();
             $table->foreignId('id_qco')->constrained('qco')->onDelete('cascade');
-            $table->foreignId('id_list')->constrained('qco___preparation_list')->onDelete('cascade');
+            $table->foreignId('id_list')->constrained('preparation_list')->onDelete('cascade');
             $table->timestamps();
         });
     }
@@ -24,6 +24,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('qco___preparation');
+        Schema::dropIfExists('preparation');
     }
 };

@@ -19,9 +19,14 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
 
-            // Relasi ke tabel departments & roles
-            $table->foreignId('department_id')->nullable()->constrained('departments')->nullOnDelete();
-            $table->foreignId('role_id')->nullable()->constrained('roles')->nullOnDelete();
+            // Relasi ke tabel departments & roles (hindari multiple cascade paths pada SQL Server)
+            if (Schema::getConnection()->getDriverName() === 'sqlsrv') {
+                $table->foreignId('department_id')->nullable()->constrained('departments')->noActionOnDelete();
+                $table->foreignId('role_id')->nullable()->constrained('roles')->noActionOnDelete();
+            } else {
+                $table->foreignId('department_id')->nullable()->constrained('departments')->nullOnDelete();
+                $table->foreignId('role_id')->nullable()->constrained('roles')->nullOnDelete();
+            }
 
             $table->rememberToken();
             $table->timestamps();

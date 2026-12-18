@@ -11,10 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('qco___preparation_files', function (Blueprint $table) {
+        Schema::create('preparation_files', function (Blueprint $table) {
             $table->id();
-            // Kolom preparation_id yang terhubung ke id tabel qco___preparation
-            $table->foreignId('preparation_id')->constrained('qco___preparation')->onDelete('cascade');
+            // Kolom preparation_id yang terhubung ke id tabel preparation
+            $table->foreignId('preparation_id')->constrained('preparation')->onDelete('cascade');
             $table->string('file'); // Menyimpan nama file atau path file
             $table->timestamps();
 
@@ -26,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('qco___preparation_files');
+        Schema::dropIfExists('preparation_files');
     }
 };

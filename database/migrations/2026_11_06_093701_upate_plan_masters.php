@@ -12,9 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('plan_masters', function (Blueprint $table) {
-            $table->char('gen');
-            $table->string('po');
-            //
+            $table->string('gen', 50)->nullable();
+            $table->string('po')->nullable();
         });
     }
 

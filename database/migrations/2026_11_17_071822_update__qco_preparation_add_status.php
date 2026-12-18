@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('qco___preparation', function (Blueprint $table) {
+        Schema::table('preparation', function (Blueprint $table) {
             // Menambahkan kolom validation bertipe boolean dengan default false
             $table->boolean('validation')->default(false)->after('id_list');
         });
@@ -22,7 +22,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('qco___preparation', function (Blueprint $table) {
+        Schema::table('preparation', function (Blueprint $table) {
             $table->dropColumn('validation');
         });
     }

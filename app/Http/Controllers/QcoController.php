@@ -142,7 +142,7 @@ class QcoController extends Controller
         $request->validate([
             'id_qco' => 'required',
             'items' => 'required|array',
-            'items.*.id_list' => ['required', 'integer', Rule::exists('qco___preparation_list', 'id')->where('factory_code', $factoryCode)],
+            'items.*.id_list' => ['required', 'integer', Rule::exists('preparation_list', 'id')->where('factory_code', $factoryCode)],
             'items.*.files' => 'required|array|min:1',
             'items.*.files.*' => 'required|mimes:jpg,jpeg,png,pdf,xls,xlsx|max:10240',
         ], [

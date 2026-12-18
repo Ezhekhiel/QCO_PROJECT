@@ -424,7 +424,9 @@ class PlanMasterController extends Controller
 
             DB::transaction(function () use ($factoryCode, $toInsert, $toUpdate, $now, &$insertedCount, &$updatedCount) {
                 if (!empty($toInsert)) {
-                    PlanMaster::insert($toInsert);
+                    foreach (array_chunk($toInsert, 100) as $batch) {
+                        PlanMaster::insert($batch);
+                    }
                     $insertedCount = count($toInsert);
                 }
 

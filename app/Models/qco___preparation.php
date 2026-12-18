@@ -12,7 +12,7 @@ class qco___preparation extends Model
 {
     use HasFactory;
 
-    protected $table = 'qco___preparation'; // Sesuaikan dengan nama tabel di database
+    protected $table = 'preparation'; // Sesuaikan dengan nama tabel di database
     protected $fillable = [
         'id_qco',
         'id_list',

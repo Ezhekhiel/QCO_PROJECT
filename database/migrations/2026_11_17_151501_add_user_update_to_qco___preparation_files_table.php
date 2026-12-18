@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('qco___preparation_files', function (Blueprint $table) {
+        Schema::table('preparation_files', function (Blueprint $table) {
             $table->string('user_update')->nullable()->after('file'); // Sesuaikan tipe data (string/integer) dengan kolom NIK Anda
         });
     }
@@ -21,7 +21,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('qco___preparation_files', function (Blueprint $table) {
+        Schema::table('preparation_files', function (Blueprint $table) {
             $table->dropColumn('user_update');
         });
     }
