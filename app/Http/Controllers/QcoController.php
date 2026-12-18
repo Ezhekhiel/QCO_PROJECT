@@ -309,11 +309,16 @@ class QcoController extends Controller
             'id_list' => $id_list
         ])->first();
 
-        $preparation_id = $preparation?->id;
+        if (!$preparation) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data preparation tidak ditemukan.'
+            ], 404);
+        }
 
         // 2. hapus file dan preparation files
         $preparation_files = qco___preparation_files::where([
-            'preparation_id' => $preparation_id,
+            'preparation_id' => $preparation->id,
         ])->get();
 
         if ($preparation_files->isNotEmpty()) {
@@ -325,11 +330,13 @@ class QcoController extends Controller
 
                         if (!$deleted) {
                             Log::warning('Gagal menghapus file: ' . $filePath);
-                            return "Gagal menhapus files";
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'Gagal menghapus file lampiran dari server.'
+                            ], 500);
                         }
                     } else {
-                        Log::warning('File tidak ditemukan di path: ' . $filePath);
-                        return "File tidak ditemukan di path";
+                        Log::warning('File tidak ditemukan di path saat reset preparation: ' . $filePath);
                     }
                 }
 
@@ -338,9 +345,7 @@ class QcoController extends Controller
         }
 
         // hapus dulu file tadi di table
-        if ($preparation) {
-            $preparation->delete();
-        }
+        $preparation->delete();
 
         // 3. Hitung ulang persentase (scoped by factory_code & stage)
         $whereNot = ($qcoRecord->stage === 'Mass Production') ? 'DEVELOPMENT' : 'PE';

@@ -244,7 +244,7 @@
 
         let preparationsArray = window.globalData.qcoList.find(item => item.id == id)?.preparations || [];
         let dataSelection = window.globalData.qcoList.find(item => item.id == id) || {};
-        let submittedListIds = preparationsArray.map(prep => prep.id_list);
+        let submittedListIds = preparationsArray.map(prep => Number(prep.id_list));
 
         if (dataSelection.status == 'CANCEL') {
             $('#label_modal_checkbox').hide();
@@ -272,8 +272,8 @@
                 if (dataSelection?.stage && dataSelection.stage !== 'Mass Production' && itemDeptName === 'PE') {
                     return true;
                 }
-                let isAlreadySubmitted = submittedListIds.includes(value.id);
-                const matchedPrep = preparationsArray.find(prep => prep.id_list == value.id);
+                let isAlreadySubmitted = submittedListIds.includes(Number(value.id));
+                const matchedPrep = preparationsArray.find(prep => Number(prep.id_list) === Number(value.id));
 
                 const savedFiles = matchedPrep?.preparation_file || [];
 
@@ -508,6 +508,12 @@
                             ).then(() => {
                                 location.reload();
                             });
+                        } else {
+                            Swal.fire(
+                                'Gagal!',
+                                response.message || 'Gagal mereset data preparation.',
+                                'error'
+                            );
                         }
                     },
                     error: function(xhr) {
