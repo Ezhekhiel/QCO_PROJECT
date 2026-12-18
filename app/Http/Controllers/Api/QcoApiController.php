@@ -648,7 +648,7 @@ class QcoApiController extends Controller
             ], 404);
         }
 
-        $status = ($qco->completion == 100) ? 'DONE' : 'NOT YET';
+        $status = ((float) $qco->completion >= 100) ? 'DONE' : 'NOT YET';
         qco::where('factory_code', $factoryCode)->where('id', $id)->update(['status' => $status]);
 
         return response()->json([

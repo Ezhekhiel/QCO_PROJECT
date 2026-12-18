@@ -15,6 +15,10 @@ class qco extends Model
     protected $table = 'qco';
     protected $fillable = ['nik', 'change_over_date', 'completion_date', 'cell', 'description', 'model', 'stage', 'completion', 'status', 'status_plan', 'parent_id', 'factory_code'];
 
+    protected $casts = [
+        'completion' => 'float',
+    ];
+
     // Relasi ke User berdasarkan NIK
     public function user(): BelongsTo
     {

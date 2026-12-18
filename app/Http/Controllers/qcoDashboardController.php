@@ -617,7 +617,7 @@ class qcoDashboardController extends Controller
                 return response()->json(['status' => 'error', 'message' => 'Data tidak ditemukan'], 404);
             }
 
-            $status = ($qco->completion == 100) ? 'DONE' : 'NOT YET';
+            $status = ((float) $qco->completion >= 100) ? 'DONE' : 'NOT YET';
 
             qco::where('factory_code', $factoryCode)->where('id', $request->id_qco)->update(['status' => $status]);
 
