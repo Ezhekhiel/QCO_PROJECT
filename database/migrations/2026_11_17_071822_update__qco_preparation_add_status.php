@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('preparation', function (Blueprint $table) {
-            // Menambahkan kolom validation bertipe boolean dengan default false
-            $table->boolean('validation')->default(false)->after('id_list');
+            // Menambahkan kolom validation (0=Pending, 1=Match, 2=Not Match)
+            $table->tinyInteger('validation')->default(0)->after('id_list');
         });
     }
 

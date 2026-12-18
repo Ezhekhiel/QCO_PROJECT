@@ -39,7 +39,7 @@ class QcoService {
 
         $qco = null;
 
-        DB::transaction(function () use ($data, $noPreparation, &$qco) {
+        DB::transaction(function () use ($data, $factoryCode, $noPreparation, &$qco) {
             $qco = qco::create($data);
 
             qco___status::firstOrCreate([
