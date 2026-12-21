@@ -365,10 +365,18 @@ class QcoApiController extends Controller
 
         try {
             $qcoService->createQco($data);
+            $wa = $qcoService->getLastWhatsappResult();
+            $waSent = (bool) ($wa['sent'] ?? false);
+            $waStatus = (string) ($wa['status'] ?? ($waSent ? 'sent' : 'failed'));
 
             return response()->json([
                 'success' => true,
-                'message' => 'Data QCO berhasil disimpan dan notifikasi terkirim!',
+                'message' => $waSent || $waStatus === 'skipped'
+                    ? 'Data QCO berhasil disimpan dan notifikasi terkirim!'
+                    : 'Data QCO berhasil disimpan, tetapi notifikasi WhatsApp gagal dikirim.',
+                'whatsapp_sent' => $waSent,
+                'whatsapp_status' => $waStatus,
+                'whatsapp_error' => $wa['error'] ?? null,
             ], 201);
         } catch (\Throwable $e) {
             return response()->json([
@@ -626,10 +634,18 @@ class QcoApiController extends Controller
         $qco->update(['status' => 'CANCEL']);
         $qcoArray = $qco->fresh(['cell_info'])->toArray();
         $qcoService->messageCancel($qcoArray);
+        $wa = $qcoService->getLastWhatsappResult();
+        $waSent = (bool) ($wa['sent'] ?? false);
+        $waStatus = (string) ($wa['status'] ?? ($waSent ? 'sent' : 'failed'));
 
         return response()->json([
             'success' => true,
-            'message' => 'QCO berhasil dibatalkan!',
+            'message' => $waSent || $waStatus === 'skipped'
+                ? 'QCO berhasil dibatalkan!'
+                : 'QCO berhasil dibatalkan, tetapi notifikasi WhatsApp gagal dikirim.',
+            'whatsapp_sent' => $waSent,
+            'whatsapp_status' => $waStatus,
+            'whatsapp_error' => $wa['error'] ?? null,
             'data' => $qcoArray,
         ]);
     }
@@ -694,9 +710,18 @@ class QcoApiController extends Controller
                 'tanggal_lama' => $qco->change_over_date,
             ]);
 
+            $wa = $qcoService->getLastWhatsappResult();
+            $waSent = (bool) ($wa['sent'] ?? false);
+            $waStatus = (string) ($wa['status'] ?? ($waSent ? 'sent' : 'failed'));
+
             return response()->json([
                 'success' => true,
-                'message' => 'Jadwal QCO berhasil di-reschedule!',
+                'message' => $waSent || $waStatus === 'skipped'
+                    ? 'Jadwal QCO berhasil di-reschedule!'
+                    : 'Jadwal QCO berhasil di-reschedule, tetapi notifikasi WhatsApp gagal dikirim.',
+                'whatsapp_sent' => $waSent,
+                'whatsapp_status' => $waStatus,
+                'whatsapp_error' => $wa['error'] ?? null,
             ]);
         } catch (\Throwable $e) {
             return response()->json([

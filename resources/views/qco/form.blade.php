@@ -46,10 +46,18 @@
                 @if ($isPlanner)
                     <div class="col-12 mb-4">
                         <div class="card card-primary card-outline shadow-sm">
-                            <div class="card-header d-flex align-items-center justify-content-between py-2">
-                                <h3 class="card-title mb-0">
-                                    <i class="bi bi-plus-circle text-info me-2"></i>Form Input QCO
-                                </h3>
+                            <div class="card-header d-flex align-items-center justify-content-between py-2 flex-wrap gap-2">
+                                <div class="d-flex align-items-center flex-wrap gap-2">
+                                    <h3 class="card-title mb-0">
+                                        <i class="bi bi-plus-circle text-info me-2"></i>Form Input QCO
+                                    </h3>
+                                    <span id="planner-wa-status-badge"
+                                        class="badge bg-secondary"
+                                        style="cursor: pointer;"
+                                        title="Klik untuk cek ulang status Node.js WA Gateway">
+                                        <i class="bi bi-hourglass-split me-1"></i>Mengecek WA Gateway...
+                                    </span>
+                                </div>
                                 <button class="btn btn-sm btn-outline-secondary ms-auto" type="button"
                                     id="btnTogglePlannerForm" aria-expanded="true">
                                     <i class="bi bi-chevron-up me-1" id="iconTogglePlannerForm"></i>Tutup / Buka Form

@@ -359,6 +359,12 @@
                     </div>
 
                     <div class="d-flex flex-wrap align-items-center gap-2">
+                        @if ($logStats['failed'] > 0)
+                            <button type="button" id="btn-retry-all-wa-logs" class="btn btn-sm btn-danger">
+                                <i class="bi bi-arrow-clockwise me-1"></i>Kirim Ulang Semua Failed ({{ $logStats['failed'] }})
+                            </button>
+                        @endif
+
                         <div class="btn-group btn-group-sm" role="group" aria-label="Filter Status Log">
                             <a href="{{ route('whatsapp.index', array_filter(['search' => $logSearch ?: null])) }}#whatsapp-log-section"
                                 class="btn {{ !$logStatus ? 'btn-primary' : 'btn-outline-secondary' }}">
@@ -407,7 +413,7 @@
                                     <th>Isi Pesan</th>
                                     <th>Status</th>
                                     <th>Keterangan / Error</th>
-                                    <th style="width: 80px;">Detail</th>
+                                    <th style="width: 130px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -457,19 +463,32 @@
                                                 <span class="text-secondary small">-</span>
                                             @endif
                                         </td>
-                                        <td class="text-center">
-                                            <button type="button" class="btn btn-sm btn-outline-info btn-view-wa-log"
-                                                data-time="{{ $log->created_at?->format('d/m/Y H:i:s') ?? '-' }}"
-                                                data-factory="{{ $log->factory_code ?? '-' }}"
-                                                data-event="{{ $log->event_key ?? '-' }}"
-                                                data-mode="{{ $log->mode ?? '-' }}"
-                                                data-group="{{ ($log->group_name ?? '-') . ' (' . ($log->target_group ?? '-') . ')' }}"
-                                                data-status="{{ $log->status ?? '-' }}"
-                                                data-message-id="{{ $log->message_id ?? '-' }}"
-                                                data-error="{{ $log->error_message ?? '' }}"
-                                                data-message="{{ $log->message ?? '' }}">
-                                                <i class="bi bi-eye"></i>
-                                            </button>
+                                        <td class="text-center text-nowrap">
+                                            <div class="d-inline-flex gap-1">
+                                                @if ($log->status === 'failed')
+                                                    <button type="button"
+                                                        class="btn btn-sm btn-warning text-dark btn-retry-wa-log"
+                                                        data-id="{{ $log->id }}"
+                                                        data-event="{{ $log->event_key ?? '-' }}"
+                                                        title="Kirim Ulang Pesan">
+                                                        <i class="bi bi-arrow-clockwise"></i>
+                                                    </button>
+                                                @endif
+                                                <button type="button" class="btn btn-sm btn-outline-info btn-view-wa-log"
+                                                    data-id="{{ $log->id }}"
+                                                    data-time="{{ $log->created_at?->format('d/m/Y H:i:s') ?? '-' }}"
+                                                    data-factory="{{ $log->factory_code ?? '-' }}"
+                                                    data-event="{{ $log->event_key ?? '-' }}"
+                                                    data-mode="{{ $log->mode ?? '-' }}"
+                                                    data-group="{{ ($log->group_name ?? '-') . ' (' . ($log->target_group ?? '-') . ')' }}"
+                                                    data-status="{{ $log->status ?? '-' }}"
+                                                    data-message-id="{{ $log->message_id ?? '-' }}"
+                                                    data-error="{{ $log->error_message ?? '' }}"
+                                                    data-message="{{ $log->message ?? '' }}"
+                                                    title="Lihat Detail">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
@@ -563,6 +582,9 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" id="btn-modal-retry-wa-log" class="btn btn-warning text-dark d-none">
+                        <i class="bi bi-arrow-clockwise me-1"></i>Kirim Ulang Pesan Ini
+                    </button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
@@ -1003,7 +1025,107 @@
                     $('#wa_log_detail_error_wrap').addClass('d-none');
                 }
 
+                const logStatus = $btn.data('status') || '';
+                const logId = $btn.data('id');
+                const $modalRetryBtn = $('#btn-modal-retry-wa-log');
+                if (logStatus === 'failed' && logId) {
+                    $modalRetryBtn.data('id', logId).data('event', $btn.data('event') || '-').removeClass('d-none');
+                } else {
+                    $modalRetryBtn.removeData('id').addClass('d-none');
+                }
+
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('whatsappLogDetailModal')).show();
+            });
+
+            function executeRetrySingleLog(logId, eventKey, $triggerBtn) {
+                $triggerBtn.prop('disabled', true);
+                $.ajax({
+                    url: `/whatsapp/logs/${logId}/retry`,
+                    method: 'POST',
+                    data: {
+                        _token: csrfToken,
+                        gateway_url: getSelectedGateway()
+                    },
+                    success: function(res) {
+                        Swal.fire('Terkirim!', res.message || `Pesan [${eventKey}] berhasil dikirim ulang.`, 'success')
+                            .then(() => location.reload());
+                    },
+                    error: function(xhr) {
+                        Swal.fire('Gagal!', xhr.responseJSON?.message || 'Gagal mengirim ulang pesan WhatsApp.', 'error')
+                            .then(() => location.reload());
+                    },
+                    complete: function() {
+                        $triggerBtn.prop('disabled', false);
+                    }
+                });
+            }
+
+            // Kirim ulang 1 log WhatsApp yang failed
+            $(document).on('click', '.btn-retry-wa-log', function() {
+                const $btn = $(this);
+                const logId = $btn.data('id');
+                const eventKey = $btn.data('event') || '-';
+
+                Swal.fire({
+                    title: 'Kirim Ulang Pesan WhatsApp?',
+                    text: `Pesan event [${eventKey}] akan dikirim ulang melalui gateway terpilih.`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Kirim Ulang',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        executeRetrySingleLog(logId, eventKey, $btn);
+                    }
+                });
+            });
+
+            // Kirim ulang dari modal detail log
+            $('#btn-modal-retry-wa-log').on('click', function() {
+                const $btn = $(this);
+                const logId = $btn.data('id');
+                const eventKey = $btn.data('event') || '-';
+                if (!logId) return;
+
+                executeRetrySingleLog(logId, eventKey, $btn);
+            });
+
+            // Kirim ulang semua pesan failed pada factory aktif
+            $('#btn-retry-all-wa-logs').on('click', function() {
+                const $btn = $(this);
+                Swal.fire({
+                    title: 'Kirim Ulang Semua Pesan Failed?',
+                    text: 'Sistem akan mengecek WA Gateway dan mengirim ulang semua pesan yang berstatus failed pada factory aktif.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Ya, Kirim Ulang Semua',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    $btn.prop('disabled', true);
+                    $.ajax({
+                        url: @json(route('whatsapp.logs.retry_all')),
+                        method: 'POST',
+                        data: {
+                            _token: csrfToken,
+                            gateway_url: getSelectedGateway()
+                        },
+                        success: function(res) {
+                            const icon = (res.failed_count || 0) > 0 ? 'warning' : 'success';
+                            Swal.fire((res.failed_count || 0) > 0 ? 'Sebagian Berhasil' : 'Berhasil!', res.message, icon)
+                                .then(() => location.reload());
+                        },
+                        error: function(xhr) {
+                            Swal.fire('Gagal!', xhr.responseJSON?.message || 'WA Gateway belum siap untuk mengirim ulang.', 'error')
+                                .then(() => location.reload());
+                        },
+                        complete: function() {
+                            $btn.prop('disabled', false);
+                        }
+                    });
+                });
             });
         });
     </script>

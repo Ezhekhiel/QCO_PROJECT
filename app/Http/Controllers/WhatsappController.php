@@ -119,27 +119,19 @@ class WhatsappController extends Controller
     }
 
     // 2. Cek status koneksi server.js WA Gateway
-    public function gatewayStatus(Request $request)
+    public function gatewayStatus(Request $request, WhatsappService $whatsappService)
     {
         $gatewayUrl = $this->resolveGatewayUrl($request->query('gateway_url'));
+        $status = $whatsappService->checkGatewayStatus($gatewayUrl);
 
-        try {
-            $response = Http::timeout(4)->withHeaders([
-                'x-api-key' => config('whatsapp.api_key', 'my-secret-key'),
-            ])->get($gatewayUrl . '/status');
-
-            if ($response->successful()) {
-                $data = $response->json();
-                $ready = (bool) ($data['ready'] ?? false);
-
+        if ($status['reachable']) {
+            if ($status['ready'] || ($status['status_code'] === 200)) {
                 return response()->json([
                     'success' => true,
                     'reachable' => true,
-                    'ready' => $ready,
+                    'ready' => (bool) $status['ready'],
                     'gateway_url' => $gatewayUrl,
-                    'message' => $ready
-                        ? 'Server WA Gateway terhubung & WhatsApp siap digunakan.'
-                        : 'Server WA Gateway aktif, namun WhatsApp belum ready / belum scan QR.',
+                    'message' => $status['message'],
                 ]);
             }
 
@@ -148,17 +140,17 @@ class WhatsappController extends Controller
                 'reachable' => true,
                 'ready' => false,
                 'gateway_url' => $gatewayUrl,
-                'message' => 'Gateway merespon HTTP ' . $response->status() . ' (cek x-api-key).',
-            ], $response->status() === 401 ? 401 : 502);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'reachable' => false,
-                'ready' => false,
-                'gateway_url' => $gatewayUrl,
-                'message' => 'Tidak dapat terhubung ke ' . $gatewayUrl . ': ' . $e->getMessage(),
-            ], 503);
+                'message' => $status['message'],
+            ], ($status['status_code'] ?? 502) === 401 ? 401 : 502);
         }
+
+        return response()->json([
+            'success' => false,
+            'reachable' => false,
+            'ready' => false,
+            'gateway_url' => $gatewayUrl,
+            'message' => $status['message'],
+        ], 503);
     }
 
     // 3. Ambil daftar grup langsung dari server.js (/groups) untuk dipilih di form
@@ -521,5 +513,36 @@ class WhatsappController extends Controller
         );
 
         return response()->json(['success' => true, 'message' => 'Grup berhasil disimpan ke database Laravel!']);
+    }
+
+    // 14. Kirim ulang 1 log WhatsApp yang gagal (khusus Master)
+    public function retryLog(Request $request, $id, WhatsappService $whatsappService)
+    {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $log = WhatsappLog::where('factory_code', $factoryCode)->findOrFail($id);
+        $gatewayUrl = $this->resolveGatewayUrl($request->input('gateway_url'));
+
+        $result = $whatsappService->retryLog($log, $gatewayUrl);
+
+        if ($result['success']) {
+            return response()->json($result);
+        }
+
+        return response()->json($result, $log->status === 'failed' ? 502 : 422);
+    }
+
+    // 15. Kirim ulang semua log WhatsApp berstatus failed pada factory aktif (khusus Master)
+    public function retryAllFailed(Request $request, WhatsappService $whatsappService)
+    {
+        $factoryCode = FactoryContext::current($request->user(), $request);
+        $gatewayUrl = $this->resolveGatewayUrl($request->input('gateway_url'));
+
+        $result = $whatsappService->retryAllFailed($factoryCode, $gatewayUrl);
+
+        if ($result['success']) {
+            return response()->json($result);
+        }
+
+        return response()->json($result, 502);
     }
 }

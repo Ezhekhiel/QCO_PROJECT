@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Services\QcoService;
+use App\Services\WhatsappService;
 use App\Support\FactoryContext;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
@@ -102,6 +103,36 @@ class QcoController extends Controller
         return view('qco.form', compact('qcoList', 'currentMonth','cell','list'));
     }
 
+    public function whatsappStatus(WhatsappService $whatsappService)
+    {
+        $status = $whatsappService->checkGatewayStatus();
+
+        if ($status['reachable'] && $status['ready']) {
+            return response()->json([
+                'reachable' => true,
+                'ready' => true,
+                'state' => 'ready',
+                'message' => 'WA Gateway aktif & siap mengirim notifikasi.',
+            ]);
+        }
+
+        if ($status['reachable']) {
+            return response()->json([
+                'reachable' => true,
+                'ready' => false,
+                'state' => 'not_ready',
+                'message' => 'Server WA Gateway aktif, tetapi WhatsApp belum ready / belum scan QR.',
+            ]);
+        }
+
+        return response()->json([
+            'reachable' => false,
+            'ready' => false,
+            'state' => 'offline',
+            'message' => 'Node.js WA Gateway sedang offline / tidak merespon.',
+        ]);
+    }
+
     public function store(Request $request, QcoService $qcoService)
     {
         $factoryCode = FactoryContext::current($request->user(), $request);
@@ -123,10 +154,23 @@ class QcoController extends Controller
 
         try {
             // Pakai $data, bukan $request->all()
-            $qco = $qcoService->createQco($data);
+            $qcoService->createQco($data);
+            $wa = $qcoService->getLastWhatsappResult();
+            $waSent = (bool) ($wa['sent'] ?? false);
+            $waStatus = (string) ($wa['status'] ?? ($waSent ? 'sent' : 'failed'));
+
+            $msg = match (true) {
+                $waSent => 'Data QCO berhasil disimpan dan notifikasi WhatsApp terkirim!',
+                $waStatus === 'skipped' => 'Data QCO berhasil disimpan (notifikasi WhatsApp dilewati karena event nonaktif).',
+                default => 'Data QCO berhasil disimpan, tetapi notifikasi WhatsApp GAGAL dikirim. Pesan masuk daftar Failed agar dapat dikirim ulang oleh Master.',
+            };
+
             return response()->json([
                 'success' => true,
-                'message' => 'Data QCO berhasil disimpan dan notifikasi terkirim!'
+                'message' => $msg,
+                'whatsapp_sent' => $waSent,
+                'whatsapp_status' => $waStatus,
+                'whatsapp_error' => $wa['error'] ?? null,
             ]);
         } catch (\Exception $e) {
             return response()->json([

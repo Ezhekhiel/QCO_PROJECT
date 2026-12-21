@@ -8,6 +8,44 @@
     let previewUrlsMap = {};
 
     const preparationFileBaseUrl = @json(url('/QCO/preparation-file'));
+    const qcoWhatsappStatusUrl = @json(route('qco.whatsapp.status'));
+
+    function refreshPlannerWhatsappBadge() {
+        const $badge = $('#planner-wa-status-badge');
+        if (!$badge.length) return;
+
+        $badge.removeClass('bg-success bg-warning bg-danger text-dark')
+            .addClass('bg-secondary')
+            .html('<i class="bi bi-hourglass-split me-1"></i>Mengecek WA Gateway...');
+
+        $.ajax({
+            url: qcoWhatsappStatusUrl,
+            method: 'GET',
+            success: function(res) {
+                if (res.ready) {
+                    $badge.removeClass('bg-secondary bg-warning bg-danger text-dark')
+                        .addClass('bg-success')
+                        .attr('title', res.message || 'WA Gateway siap')
+                        .html('<i class="bi bi-whatsapp me-1"></i>WA Gateway Ready');
+                } else if (res.reachable) {
+                    $badge.removeClass('bg-secondary bg-success bg-danger')
+                        .addClass('bg-warning text-dark')
+                        .attr('title', res.message || 'WA belum scan QR')
+                        .html('<i class="bi bi-exclamation-triangle me-1"></i>WA Belum Ready');
+                } else {
+                    $badge.removeClass('bg-secondary bg-success bg-warning text-dark')
+                        .addClass('bg-danger')
+                        .attr('title', res.message || 'Node.js WA Gateway Offline')
+                        .html('<i class="bi bi-wifi-off me-1"></i>WA Gateway Offline');
+                }
+            },
+            error: function() {
+                $badge.removeClass('bg-secondary bg-success bg-warning text-dark')
+                    .addClass('bg-danger')
+                    .html('<i class="bi bi-wifi-off me-1"></i>WA Gateway Tidak Terjangkau');
+            }
+        });
+    }
 
     function onJqueryReady(callback) {
         function runWhenReady() {
@@ -33,6 +71,9 @@
     }
 
     onJqueryReady(function() {
+        refreshPlannerWhatsappBadge();
+        $('#planner-wa-status-badge').on('click', refreshPlannerWhatsappBadge);
+
         $(document).on('submit', '#input_cso', function(e) {
             e.preventDefault();
             if ($('#description').val() == "-") {
@@ -57,15 +98,29 @@
                         'Simpan Data QCO');
 
                     if (response.success) {
-                        Swal.fire({
-                            title: 'Berhasil!',
-                            text: response.message,
-                            icon: 'success',
-                            timer: 1500,
-                            showConfirmButton: false
-                        }).then(() => {
-                            location.reload();
-                        });
+                        if (response.whatsapp_status === 'failed') {
+                            const detailErr = response.whatsapp_error
+                                ? `<div class="small text-muted mt-2">${$('<div>').text(response.whatsapp_error).html()}</div>`
+                                : '';
+                            Swal.fire({
+                                title: 'QCO Tersimpan, WA Gagal Terkirim',
+                                html: `${$('<div>').text(response.message).html()}${detailErr}`,
+                                icon: 'warning',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: response.message,
+                                icon: 'success',
+                                timer: 1600,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        }
                     } else {
                         Swal.fire('Gagal!', response.message || 'Terjadi kesalahan.',
                             'error');

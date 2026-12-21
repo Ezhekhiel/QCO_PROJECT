@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/trigger-reminder', [qcoDashboardController::class, 'sendReminder']);
 
     Route::get('/QCO/Form', [QcoController::class, 'form']);
+    Route::get('/QCO/whatsapp-status', [QcoController::class, 'whatsappStatus'])->name('qco.whatsapp.status');
     Route::post('/QCO/Form/Store', [QcoController::class, 'store'])->name('qco.form.store');
     Route::post('/QCO/Form/Preparation/Store', [QcoController::class, 'store_preparation'])->name('QCO.preparation.store');
     Route::delete('/QCO/Form/reset/{id_qco}/{id_list}', [QcoController::class, 'destroy'])->name('QCO.destroy');
@@ -80,6 +81,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/whatsapp/settings', [WhatsappController::class, 'updateSettings'])->name('whatsapp.settings.update');
         Route::put('/whatsapp/routes/{id}', [WhatsappController::class, 'updateRoute'])->name('whatsapp.routes.update');
         Route::post('/whatsapp/routes/{id}/test', [WhatsappController::class, 'testEventRoute'])->name('whatsapp.routes.test');
+        Route::post('/whatsapp/logs/retry-all', [WhatsappController::class, 'retryAllFailed'])->name('whatsapp.logs.retry_all');
+        Route::post('/whatsapp/logs/{id}/retry', [WhatsappController::class, 'retryLog'])->name('whatsapp.logs.retry');
     });
 
 });

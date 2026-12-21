@@ -43,16 +43,26 @@
                                 // Tutup modal Bootstrap
                                 toggleModalQCO('modalUbahQCO', 'hide');
 
-                                Swal.fire({
-                                    title: 'Berhasil!',
-                                    text: response.message,
-                                    icon: 'success',
-                                    timer: 1500,
-                                    showConfirmButton: false
-                                }).then(() => {
-                                    location
-                                        .reload(); // Refresh halaman setelah sukses
-                                });
+                                if (response.whatsapp_status === 'failed') {
+                                    Swal.fire({
+                                        title: 'Reschedule Tersimpan, WA Gagal Terkirim',
+                                        text: response.message + (response.whatsapp_error ? ' (' + response.whatsapp_error + ')' : ''),
+                                        icon: 'warning',
+                                        confirmButtonText: 'OK'
+                                    }).then(() => {
+                                        location.reload();
+                                    });
+                                } else {
+                                    Swal.fire({
+                                        title: 'Berhasil!',
+                                        text: response.message,
+                                        icon: 'success',
+                                        timer: 1500,
+                                        showConfirmButton: false
+                                    }).then(() => {
+                                        location.reload(); // Refresh halaman setelah sukses
+                                    });
+                                }
                             }
                         },
                         error: function(xhr) {
@@ -459,17 +469,29 @@
                         'X-Requested-With': 'XMLHttpRequest'
                     },
                     success: function(response) {
-                        Swal.fire({
-                            title: 'Success!',
-                            text: 'Data QCO sudah dibatalkan.',
-                            icon: 'success',
-                            timer: 1500,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Refresh halaman atau reload DataTable setelah alert sukses tertutup
-                            location.reload();
-                            // Atau jika pakai DataTable: $('#myTable').DataTable().ajax.reload();
-                        });
+                        if (response.whatsapp_status === 'failed') {
+                            Swal.fire({
+                                title: 'QCO Dibatalkan, WA Gagal Terkirim',
+                                text: (response.message || 'QCO dibatalkan, namun pesan WA gagal terkirim.')
+                                    + (response.whatsapp_error ? ' (' + response.whatsapp_error + ')' : ''),
+                                icon: 'warning',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                title: 'Success!',
+                                text: response.message || 'Data QCO sudah dibatalkan.',
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                // Refresh halaman atau reload DataTable setelah alert sukses tertutup
+                                location.reload();
+                                // Atau jika pakai DataTable: $('#myTable').DataTable().ajax.reload();
+                            });
+                        }
                     },
                     error: function(xhr, status, error) {
                         console.error("AJAX Error:", error);
@@ -534,17 +556,29 @@
                         'X-Requested-With': 'XMLHttpRequest'
                     },
                     success: function(response) {
-                        Swal.fire({
-                            title: 'Success!',
-                            text: 'Data QCO sudah dibatalkan.',
-                            icon: 'success',
-                            timer: 1500,
-                            showConfirmButton: false
-                        }).then(() => {
-                            // Refresh halaman atau reload DataTable setelah alert sukses tertutup
-                            location.reload();
-                            // Atau jika pakai DataTable: $('#myTable').DataTable().ajax.reload();
-                        });
+                        if (response.whatsapp_status === 'failed') {
+                            Swal.fire({
+                                title: 'QCO Dibatalkan, WA Gagal Terkirim',
+                                text: (response.message || 'QCO dibatalkan, namun pesan WA gagal terkirim.')
+                                    + (response.whatsapp_error ? ' (' + response.whatsapp_error + ')' : ''),
+                                icon: 'warning',
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                title: 'Success!',
+                                text: response.message || 'Data QCO sudah dibatalkan.',
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                // Refresh halaman atau reload DataTable setelah alert sukses tertutup
+                                location.reload();
+                                // Atau jika pakai DataTable: $('#myTable').DataTable().ajax.reload();
+                            });
+                        }
                     },
                     error: function(xhr, status, error) {
                         console.error("AJAX Error:", error);

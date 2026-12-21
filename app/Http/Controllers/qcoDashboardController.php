@@ -592,11 +592,19 @@ class qcoDashboardController extends Controller
 
             // 4. Panggil service untuk kirim pesan/notifikasi pembatalan
             $qcoService->messageCancel($qcoArray);
+            $wa = $qcoService->getLastWhatsappResult();
+            $waSent = (bool) ($wa['sent'] ?? false);
+            $waStatus = (string) ($wa['status'] ?? ($waSent ? 'sent' : 'failed'));
 
             // 5. Kembalikan response JSON di bagian paling akhir
             return response()->json([
                 'status' => 'success',
-                'message' => 'QCO sudah di batalkan!',
+                'message' => $waSent || $waStatus === 'skipped'
+                    ? 'QCO sudah dibatalkan!'
+                    : 'QCO sudah dibatalkan, tetapi notifikasi WhatsApp GAGAL dikirim (masuk antrean Failed untuk dikirim ulang oleh Master).',
+                'whatsapp_sent' => $waSent,
+                'whatsapp_status' => $waStatus,
+                'whatsapp_error' => $wa['error'] ?? null,
                 'data' => $qcoArray // Opsional: jika ingin mengirimkan datanya ke frontend
             ]);
 
@@ -666,9 +674,18 @@ class qcoDashboardController extends Controller
                 'tanggal_lama' => $qco->change_over_date
             ]);
 
+            $wa = $qcoService->getLastWhatsappResult();
+            $waSent = (bool) ($wa['sent'] ?? false);
+            $waStatus = (string) ($wa['status'] ?? ($waSent ? 'sent' : 'failed'));
+
             return response()->json([
                 'status' => 'success',
-                'message' => 'Data QCO berhasil diperbarui!'
+                'message' => $waSent || $waStatus === 'skipped'
+                    ? 'Data QCO berhasil diperbarui!'
+                    : 'Data QCO berhasil diperbarui, tetapi notifikasi WhatsApp GAGAL dikirim (masuk antrean Failed untuk dikirim ulang oleh Master).',
+                'whatsapp_sent' => $waSent,
+                'whatsapp_status' => $waStatus,
+                'whatsapp_error' => $wa['error'] ?? null,
             ]);
         } catch (\Exception $e) {
             return response()->json([

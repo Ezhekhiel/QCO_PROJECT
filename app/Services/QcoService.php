@@ -15,8 +15,27 @@ use Illuminate\Support\Str;
 class QcoService {
     protected $whatsappService;
 
+    /** @var array<string, mixed> */
+    protected array $lastWhatsappResult = [
+        'sent' => false,
+        'status' => 'unknown',
+        'error' => null,
+        'mode' => null,
+        'event_key' => null,
+    ];
+
     public function __construct(WhatsappService $whatsappService) {
         $this->whatsappService = $whatsappService;
+    }
+
+    /**
+     * Ambil hasil pengiriman WhatsApp terakhir yang dipicu oleh QcoService.
+     *
+     * @return array<string, mixed>
+     */
+    public function getLastWhatsappResult(): array
+    {
+        return $this->lastWhatsappResult;
     }
 
     public function createQco(array $data)
@@ -147,14 +166,25 @@ class QcoService {
         $eventKey = $status_plan === 'rescheduled' ? 'qco_rescheduled' : 'qco_created';
 
         try {
-            $this->whatsappService->sendEventMessage($eventKey, $message, [
+            $sent = $this->whatsappService->sendEventMessage($eventKey, $message, [
                 'factory_code' => $qco->factory_code,
                 'qco_id' => $qco->id,
                 'stage' => $qco->stage,
                 'model' => $qco->model,
             ]);
+            $this->lastWhatsappResult = array_merge(
+                $this->whatsappService->getLastDeliveryResult(),
+                ['sent' => $sent]
+            );
         } catch (\Throwable $e) {
             report($e);
+            $this->lastWhatsappResult = [
+                'sent' => false,
+                'status' => 'failed',
+                'error' => $e->getMessage(),
+                'mode' => null,
+                'event_key' => $eventKey,
+            ];
         }
 
         return $message;
@@ -172,14 +202,29 @@ class QcoService {
                 "Mohon di perhatikan! 🙏";
 
         // Kirim pesan menggunakan service WhatsApp yang ada
-        $this->whatsappService->sendEventMessage('qco_cancelled', $message, [
-            'factory_code' => $data['factory_code'] ?? FactoryContext::current(),
-            'qco_id' => $data['id'] ?? null,
-            'stage' => $data['stage'] ?? null,
-            'model' => $data['model'] ?? null,
-        ]);
+        try {
+            $sent = $this->whatsappService->sendEventMessage('qco_cancelled', $message, [
+                'factory_code' => $data['factory_code'] ?? FactoryContext::current(),
+                'qco_id' => $data['id'] ?? null,
+                'stage' => $data['stage'] ?? null,
+                'model' => $data['model'] ?? null,
+            ]);
+            $this->lastWhatsappResult = array_merge(
+                $this->whatsappService->getLastDeliveryResult(),
+                ['sent' => $sent]
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            $this->lastWhatsappResult = [
+                'sent' => false,
+                'status' => 'failed',
+                'error' => $e->getMessage(),
+                'mode' => null,
+                'event_key' => 'qco_cancelled',
+            ];
+            return false;
+        }
 
-        // Kembalikan data jika diperlukan, atau return true
-        return true;
+        return (bool) ($this->lastWhatsappResult['sent'] ?? false);
     }
 }
