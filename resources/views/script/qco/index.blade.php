@@ -77,7 +77,13 @@
             });
         });
         $('#modalQCO').on('hidden.bs.modal', function() {
-            // location.reload();
+            if (window._qcoModalRequest_ && window._qcoModalRequest_.readyState !== 4) {
+                try {
+                    window._qcoModalRequest_.abort();
+                } catch (e) {}
+            }
+            window.currentQcoId = null;
+            destroyModalCharts();
         });
         $('#master-tab').on('shown.bs.tab', function(e) {
             // Jika tabel belum pernah dirender, baru render sekarang
@@ -404,6 +410,50 @@
     // Object penampung file per baris (Key = index baris, Value = array file)
     window.currentQcoId = null;
     window._qcoRenderQueue_ = window._qcoRenderQueue_ || Promise.resolve();
+    window._qcoModalRequest_ = null;
+
+    function destroyModalCharts() {
+        if (window._qcoChartInstance_) {
+            try {
+                window._qcoChartInstance_.destroy();
+            } catch (e) {}
+            window._qcoChartInstance_ = null;
+        }
+        if (window._qcoBarChartInstance_) {
+            try {
+                window._qcoBarChartInstance_.destroy();
+            } catch (e) {}
+            window._qcoBarChartInstance_ = null;
+        }
+        const donutEl = document.querySelector('#qcoDonutChart');
+        const barEl = document.querySelector('#qcoBarChart');
+        if (donutEl) donutEl.innerHTML = '';
+        if (barEl) barEl.innerHTML = '';
+    }
+
+    function waitForModalShown(modalId = 'modalQCO') {
+        const el = document.getElementById(modalId);
+        if (!el) return Promise.resolve();
+
+        if (el.classList.contains('show') && !el.classList.contains('showing') && el.offsetWidth > 0) {
+            return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+
+        return new Promise(resolve => {
+            let settled = false;
+            const finish = () => {
+                if (settled) return;
+                settled = true;
+                el.removeEventListener('shown.bs.modal', finish);
+                requestAnimationFrame(() => requestAnimationFrame(resolve));
+            };
+            el.addEventListener('shown.bs.modal', finish, {
+                once: true
+            });
+            setTimeout(finish, 400);
+        });
+    }
+
     window.openModalQCO = function(id, options = {}) {
         const {
             isRefresh = false
@@ -411,6 +461,7 @@
 
         window.currentQcoId = id;
         $('#id_qco').val(id);
+        destroyModalCharts();
 
         // Opsional: tampilkan indikator loading ringan saat refresh
         if (isRefresh) {
@@ -603,7 +654,13 @@
     }
 
     function getDataAjaxModal(id_qco) {
-        return $.ajax({
+        if (window._qcoModalRequest_ && window._qcoModalRequest_.readyState !== 4) {
+            try {
+                window._qcoModalRequest_.abort();
+            } catch (e) {}
+        }
+
+        window._qcoModalRequest_ = $.ajax({
             url: "{{ url('/QCO/dataModal') }}",
             type: "POST",
             data: {
@@ -615,16 +672,22 @@
                 'X-Requested-With': 'XMLHttpRequest'
             },
             success: function(response) {
+                if (String(window.currentQcoId) !== String(id_qco)) {
+                    return;
+                }
                 $('#loading-state').hide().empty();
                 renderModal(response);
             },
             error: function(xhr, status, error) {
+                if (status === 'abort') return;
                 console.error("AJAX Error:", error);
                 $('#loading-state').show().html(`
                 <p class="text-danger">Gagal memuat data dari server.</p>
             `);
             }
         });
+
+        return window._qcoModalRequest_;
     }
 
     window._qcoRenderQueue_ = Promise.resolve();
@@ -680,9 +743,7 @@
         let status = dataQCO.status || 'UNKNOWN';
         let statusBadge = $('#info_status');
         statusBadge.text(status);
-        if (status == 'CANCEL') {
-            $("#update_or_cancel").html("");
-        }
+        $("#update_or_cancel").toggle(status !== 'CANCEL');
 
         let view_act_co = `<span class="badge px-2 py-1 text-black">-</span>`;
 
@@ -979,11 +1040,15 @@
     }
 
     async function renderCharts(dataQCO, checklistData) {
-        await new Promise(resolve => {
-            requestAnimationFrame(() => {
-                requestAnimationFrame(resolve);
-            });
-        });
+        await waitForModalShown('modalQCO');
+
+        const modalEl = document.getElementById('modalQCO');
+        if (!modalEl || !modalEl.classList.contains('show') || String(window.currentQcoId) !== String(dataQCO?.id)) {
+            return;
+        }
+
+        // Hancurkan instance ApexCharts sebelumnya agar SVG/data tidak menumpuk saat modal dibuka-tutup
+        destroyModalCharts();
 
         // ==========================================
         // 1. DONUT CHART
